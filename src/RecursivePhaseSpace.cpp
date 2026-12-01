@@ -10,7 +10,7 @@ using namespace AmpGen;
 
 RecursivePhaseSpace::RecursivePhaseSpace(const EventType &type) : m_eventType(type) {}
 
-RecursivePhaseSpace::RecursivePhaseSpace(const Particle &decayChain, const EventType &type, TRandom *rndm) : m_name(decayChain.name()), m_eventType(type) {
+RecursivePhaseSpace::RecursivePhaseSpace(const Particle &decayChain, const EventType &type, Random *rndm) : m_name(decayChain.name()), m_eventType(type) {
   std::vector<double> masses;
   m_totalSize = decayChain.getFinalStateParticles().size();
   for(auto &d : decayChain.daughters()) {
@@ -89,7 +89,7 @@ void RecursivePhaseSpace::print(const size_t &offset) const {
 
 size_t RecursivePhaseSpace::size() const { return m_phsp.size(); }
 
-void RecursivePhaseSpace::setRandom(TRandom *rand) {
+void RecursivePhaseSpace::setRandom(Random *rand) {
   m_phsp.setRandom(rand);
   for(auto &node : m_nodes)
     if(node.decayProds != nullptr) node.decayProds->setRandom(rand);

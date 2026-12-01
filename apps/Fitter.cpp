@@ -178,9 +178,7 @@ int main(int argc, char *argv[]) {
 
   INFO("Output : " << logFile << " plots = " << plotFile);
 
-  TRandom3 rndm;
-  rndm.SetSeed(seed);
-  gRandom = &rndm;
+  Random rndm(seed);
 
 #ifdef _OPENMP
   omp_set_num_threads(nThreads);
@@ -199,7 +197,7 @@ int main(int argc, char *argv[]) {
   if(perturb) {
     for(auto &param : MPS) {
       if(!param->isFree()) continue;
-      param->setCurrentFitVal(rndm.Gaus(param->mean(), param->err()));
+      // param->setCurrentFitVal(rndm.Gaus(param->mean(), param->err()));
     }
   }
   EventType evtType(evtType_particles);

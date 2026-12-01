@@ -16,7 +16,7 @@
 #include "AmpGen/DiscreteDistribution.h"
 #include "AmpGen/Configurable.h"
 #include "AmpGen/Property.h"
-#include <TRandom3.h>
+#include "AmpGen/Random.h"
 
 namespace AmpGen {
   class Particle;
@@ -39,21 +39,23 @@ namespace AmpGen {
   public:
     TreePhaseSpace() = default;
     explicit TreePhaseSpace(const EventType &type);
-    TreePhaseSpace(const Particle &decayChain, const EventType &type, TRandom *rndm = nullptr);
-    TreePhaseSpace(const std::vector<Particle> &decayChains, const EventType &type, TRandom *rndm = nullptr);
+    TreePhaseSpace(const Particle &decayChain, const EventType &type, Random *rndm = nullptr);
+    TreePhaseSpace(const std::vector<Particle> &decayChains, const EventType &type, Random *rndm = nullptr);
     ~TreePhaseSpace();
 
-    void setRandom(TRandom *rand);
+    void setRandom(Random *rand);
     Event makeEvent();
     size_t size() const;
     EventType eventType() const;
     const DecayChainStackBase *operator[](const unsigned i) const { return m_gen[i]; }
     void recalculate_weights(const EventListSIMD &events);
 
+    Random *engine() { return m_rand; }
+
   private:
     void initialise_weights();
     std::vector<DecayChainStackBase *> m_gen;
-    TRandom3 *m_rand{nullptr};
+    Random *m_rand{nullptr};
     EventType m_type; ///< EventType to generate
     DiscreteDistribution m_dice;
     std::vector<unsigned> m_generatorRecord;

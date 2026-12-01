@@ -9,9 +9,7 @@
 #include <vector>
 #include <nlohmann/json.hpp>
 
-#include <TLorentzVector.h>
-#include <TRandom3.h>
-
+#include "AmpGen/Random.h"
 #include "AmpGen/AmplitudeRules.h"
 #include "AmpGen/CompiledExpression.h"
 #include "AmpGen/EventList.h"
@@ -47,9 +45,10 @@ void invertParity(Event &event, const size_t &nParticles) {
   }
 }
 
-void randomBoost(Event &event, TRandom3 *rndm) {
-  auto v = std::make_tuple(rndm->Uniform(), rndm->Uniform(), rndm->Uniform());
-  auto beta = rndm->Uniform();
+void randomBoost(Event &event, Random rndm) {
+  UniformDistribution u;
+  auto v = std::make_tuple(u(rndm), u(rndm), u(rndm));
+  auto beta = u(rndm);
   Event pol(4);
   pol[0] = -0.104734;
   pol[1] = -0.328773;
@@ -60,7 +59,11 @@ void randomBoost(Event &event, TRandom3 *rndm) {
   boost(event, v, beta);
 }
 
-void randomRotation(Event &event, TRandom3 *rndm) { rotate(event, std::make_tuple(rndm->Uniform(), rndm->Uniform(), rndm->Uniform()), rndm->Uniform()); }
+void randomRotation(Event &event, Random rndm) {
+  UniformDistribution u;
+  auto v = std::make_tuple(u(rndm), u(rndm), u(rndm));
+  rotate(event, v, u(rndm));
+}
 
 template <typename fcn_type> void writeRefFile(const std::string &filename, fcn_type &fcn, const EventList &events) {
   using json = nlohmann::json;
@@ -105,7 +108,10 @@ template <typename FCN> void debug(FCN &sig, EventList &accepted) {
   */
   INFO("Random rotation:");
   auto old_event = accepted[eventToDebug];
-  randomRotation(accepted[eventToDebug], new TRandom3(eventToDebug));
+  {
+    Random rndm(eventToDebug);
+    randomRotation(accepted[eventToDebug], rndm);
+  }
   accepted[eventToDebug].print();
   sig.reset();
   sig.setEvents(accepted);
@@ -113,8 +119,10 @@ template <typename FCN> void debug(FCN &sig, EventList &accepted) {
   sig.debug(accepted[eventToDebug]);
   accepted[eventToDebug] = old_event;
   INFO("Random boost:");
-
-  randomBoost(accepted[eventToDebug], new TRandom3(eventToDebug));
+  {
+    Random rndm(eventToDebug);
+    randomBoost(accepted[eventToDebug], rndm);
+  }
   accepted[eventToDebug].print();
   sig.reset();
   sig.setEvents(accepted);
@@ -144,7 +152,7 @@ int main(int argc, char **argv) {
   AmpGen::MinuitParameterSet MPS;
   MPS.loadFromStream();
 
-  TRandom3 *rndm = new TRandom3(seed);
+  Random rndm(seed);
 
   if(conj) {
     eventType = eventType.conj();
@@ -162,7 +170,7 @@ int main(int argc, char **argv) {
       for(unsigned i = 0; i < event.size(); ++i) event[i] /= 1000;
     });
   if(infile == "") {
-    accepted = Generator<PhaseSpace>(eventType, rndm).generate(16);
+    accepted = Generator<PhaseSpace>(eventType, &rndm).generate(16);
     for(unsigned i = 0; i != 16; ++i) accepted[i].setIndex(i);
   }
   if(event.size() != 0) accepted[0].set(event.data());

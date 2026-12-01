@@ -43,13 +43,14 @@ using EventList_type = AmpGen::EventList;
 
 using namespace AmpGen;
 
-void randomizeStartingPoint(MinuitParameterSet &mps, TRandom3 &rand) {
+void randomizeStartingPoint(MinuitParameterSet &mps, Random &rand) {
+  UniformDistribution uniform(-1, 1);
   for(auto &param : mps) {
     if(!param->isFree() || param->name() == "Px" || param->name() == "Py" || param->name() == "Pz") continue;
     double min = param->minInit();
     double max = param->maxInit();
-    double new_value = rand.Uniform(param->mean() - param->stepInit(), param->mean() + param->stepInit());
-    if(min != 0 && max != 0) new_value = rand.Uniform(min, max);
+    double new_value = param->mean() + param->stepInit() * uniform(rand);
+    if(min != 0 && max != 0) new_value = 0.5 * ((max + min) + (max - min) * uniform(rand));
     param->setInit(new_value);
     param->setCurrentFitVal(new_value);
     INFO(param->name() << "  = " << param->mean() << " " << param->stepInit());
@@ -148,7 +149,7 @@ int main(int argc, char *argv[]) {
      the parsed options. For historical reasons, this is referred to as loading it from a "Stream" */
   MinuitParameterSet MPS;
   MPS.loadFromStream();
-  TRandom3 rndm = TRandom3(Property<unsigned int>(nullptr, "Seed", 1));
+  Random rndm{Property<unsigned int>(nullptr, "Seed", 1)};
   if(Property<bool>(nullptr, "RandomizeStartingPoint", false)) randomizeStartingPoint(MPS, rndm);
 
   /* An EventType specifies the initial and final state particles as a vector that will be described by the fit.

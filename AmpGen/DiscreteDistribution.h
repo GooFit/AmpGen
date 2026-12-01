@@ -4,7 +4,7 @@
 #include <vector>
 #include <stack>
 #include <tuple>
-#include "TRandom3.h"
+#include "AmpGen/Random.h"
 #include <math.h>
 
 // Generator of discrete distributions,
@@ -16,8 +16,9 @@ namespace AmpGen {
     DiscreteDistribution() = default;
     DiscreteDistribution(const std::vector<double> &weights);
 
-    unsigned operator()(TRandom3 *generator) const {
-      const double number = generator->Uniform();
+    unsigned operator()(Random &engine) const {
+      UniformDistribution u;
+      const double number = u(engine);
       size_t index = std::floor(m_buckets.size() * number);
       const auto &bucket = m_buckets[index];
       return number < std::get<2>(bucket) ? std::get<0>(bucket) : std::get<1>(bucket);

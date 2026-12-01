@@ -10,7 +10,7 @@
 #include "AmpGen/ParticleProperties.h"
 #include "AmpGen/SmallVector.h"
 #include "AmpGen/Event.h"
-#include <TRandom3.h>
+#include <AmpGen/Random.h>
 
 namespace AmpGen {
   class DecayChainStackBase {
@@ -18,7 +18,7 @@ namespace AmpGen {
     DecayChainStackBase() = default;
     DecayChainStackBase(const Particle &particle);
     virtual ~DecayChainStackBase() {};
-    virtual Event makeEvent(TRandom3 *rndm) const = 0;
+    virtual Event makeEvent(Random &rndm) const = 0;
     virtual double maxWeight() const = 0;
     virtual unsigned NP() const = 0;
     virtual bool operator==(const DecayChainStackBase &other) const = 0;
@@ -72,15 +72,16 @@ namespace AmpGen {
         };
         return 0;
       }
-      double operator()(TRandom3 *random) const {
+      double operator()(Random &rndm) const {
+        UniformDistribution u;
         switch(type) {
         case Type::BW: {
-          auto y = tan((phi_range.second - phi_range.first) * random->Rndm());
+          auto y = tan((phi_range.second - phi_range.first) * u(rndm));
           auto mG = bwMass * bwWidth;
           auto s0 = bwMass * bwMass;
           return s0 + mG * (mG * y + range.first - s0) / (mG - y * (range.first - s0));
         }
-        case Type::Flat: return (range.second - range.first) * random->Rndm() + range.first;
+        case Type::Flat: return (range.second - range.first) * u(rndm) + range.first;
         case Type::Stable: return range.first;
         case Type::QuasiStable: return range.first;
         }
@@ -258,7 +259,7 @@ namespace AmpGen {
       output[3] = E;
     }
 
-    std::pair<double, std::array<double, 2 * N - 1>> proposal(TRandom3 *rndm) const {
+    std::pair<double, std::array<double, 2 * N - 1>> proposal(Random &rndm) const {
       std::pair<double, std::array<double, 2 * N - 1>> rt;
       auto &[weight, state] = rt;
       for(unsigned int i = 0; i != N; ++i) state[i] = m_m0[i] * m_m0[i];
@@ -274,7 +275,7 @@ namespace AmpGen {
       weight = std::sqrt(weight);
       return rt;
     }
-    void debug(TRandom3 *rndm) const {
+    void debug(Random &rndm) const {
       std::pair<double, std::array<double, 2 * N - 1>> rt;
       auto &[weight, state] = rt;
       for(unsigned int i = 0; i != N; ++i) state[i] = m_m0[i] * m_m0[i];
@@ -291,14 +292,15 @@ namespace AmpGen {
       weight = std::sqrt(weight);
     }
 
-    void fill_from_state(double *event, const std::array<double, 2 * N - 1> &state, TRandom3 *rndm) const {
+    void fill_from_state(double *event, const std::array<double, 2 * N - 1> &state, Random &rndm) const {
       for(int i = 0; i != N; ++i) event[4 * i + 3] = m_m0[i];
+      UniformDistribution u;
       for(auto n = m_nodes.rbegin(); n != m_nodes.rend(); ++n) {
         const auto &sl = state[n->l];
         const auto &sr = state[n->r];
         const auto &s = state[&(*n) - &(*m_nodes.begin()) + N];
-        const auto nz = 2 * rndm->Rndm() - 1;
-        const auto phi = 2 * M_PI * rndm->Rndm();
+        const auto nz = 2 * u(rndm) - 1;
+        const auto phi = 2 * M_PI * u(rndm);
         const auto p = 0.5 * std::sqrt(s * rho_2(s, sl, sr));
         const auto sZ = std::sqrt(1 - nz * nz);
         const auto nx = sZ * std::cos(phi);
@@ -320,14 +322,15 @@ namespace AmpGen {
       }
     }
 
-    virtual AmpGen::Event makeEvent(TRandom3 *rndm) const {
+    virtual AmpGen::Event makeEvent(Random &rndm) const {
       std::array<double, 2 * N - 1> state = {0};
       double rho_v = 1;
+      UniformDistribution u;
       do {
         auto rt = proposal(rndm);
         rho_v = std::get<0>(rt);
         state = std::get<1>(rt);
-      } while(rho_v < m_rhoMax * rndm->Uniform());
+      } while(rho_v < m_rhoMax * u(rndm));
       AmpGen::Event event(N * 4);
       fill_from_state(event, state, rndm);
       return event;

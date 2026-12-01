@@ -5,7 +5,6 @@
 #include <string>
 
 #include "TFile.h"
-#include "TRandom3.h"
 #include "TTree.h"
 
 #ifdef _OPENMP
@@ -31,6 +30,7 @@
 #include "AmpGen/AddCPConjugate.h"
 #include "AmpGen/Property.h"
 #include "AmpGen/ApplicationOptions.h"
+#include "AmpGen/Random.h"
 
 #if ENABLE_AVX
 #include "AmpGen/EventListSIMD.h"
@@ -55,21 +55,23 @@ template <class T> void generateSource(T &pdf, const std::string &sourceFile, Mi
   double norm = 1;
   if(normalise) {
     INFO("Normalising PDF");
-    TRandom3 rnd(seed);
+    Random rnd(seed);
     unsigned d_i = pdf.eventType().dim().first;
     Generator<PhaseSpace> phsp(pdf.eventType());
     phsp.setRandom(&rnd);
     EventList_t normEvents = phsp.generate(nEvents);
     if constexpr(std::is_same<T, CoherentSum>::value) pdf.prepare();
     double pMax = 0;
+    UniformDistribution uniform;
+    SphericalDistribution sphere;
     for(auto &evt : normEvents) {
       if constexpr(std::is_same<T, PolarisedSum>::value) {
         if(d_i > 1) {
-          double px, py, pz;
-          rnd.Sphere(px, py, pz, rnd.Uniform(0, 1));
-          mps["Px"]->setCurrentFitVal(px);
-          mps["Py"]->setCurrentFitVal(py);
-          mps["Pz"]->setCurrentFitVal(pz);
+          auto [px, py, pz] = sphere(rnd);
+          double r = uniform(rnd);
+          mps["Px"]->setCurrentFitVal(r * px);
+          mps["Py"]->setCurrentFitVal(r * py);
+          mps["Pz"]->setCurrentFitVal(r * pz);
           pdf.transferParameters();
         }
       }
@@ -94,7 +96,7 @@ template <typename pdf_t> std::vector<Particle> getDecayChains(const pdf_t &pdf)
 }
 
 template <typename pdf_t>
-void generateEvents(EventList &events, pdf_t &pdf, const phspTypes &phsp_type, const size_t &nEvents, const size_t &blockSize, TRandom *rndm,
+void generateEvents(EventList &events, pdf_t &pdf, const phspTypes &phsp_type, const size_t &nEvents, const size_t &blockSize, Random *rndm,
                     const bool &normalise = true) {
   auto fill = [&](auto &generator) mutable {
     generator.setRandom(rndm);
@@ -152,10 +154,10 @@ int main(int argc, char **argv) {
   omp_set_dynamic(0);
 #endif
 
-  TRandom3 rand;
-  rand.SetSeed(options.seed + 934534);
+  Random rand;
+  rand.setSeed(options.seed + 934534);
 
-  if(poissonVaryYield) nEvents.set(rand.Poisson(nEvents));
+  // if(poissonVaryYield) nEvents.set(rand.Poisson(nEvents));
   MinuitParameterSet MPS;
   MPS.loadFromStream();
 

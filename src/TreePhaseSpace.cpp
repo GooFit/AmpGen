@@ -7,8 +7,8 @@
 #include "AmpGen/DecayChainStack.h"
 #include "AmpGen/simd/utils.h"
 #include "AmpGen/OptionsParser.h"
+#include "AmpGen/Random.h"
 
-#include "TRandom3.h"
 #include <numeric>
 #include <random>
 
@@ -16,8 +16,7 @@ using namespace AmpGen;
 
 REGISTER_CONFIGURABLE(TreePhaseSpace);
 
-TreePhaseSpace::TreePhaseSpace(const Particle &decayChain, const EventType &type, TRandom *rndm)
-    : m_rand(rndm == nullptr ? (TRandom3 *)gRandom : (TRandom3 *)rndm), m_type(type) {
+TreePhaseSpace::TreePhaseSpace(const Particle &decayChain, const EventType &type, Random *rndm) : m_rand(rndm), m_type(type) {
   auto orderings = decayChain.identicalDaughterOrderings();
   for(auto &ordering : orderings) {
     Particle p = decayChain;
@@ -28,8 +27,7 @@ TreePhaseSpace::TreePhaseSpace(const Particle &decayChain, const EventType &type
   setRandom(m_rand);
 }
 
-TreePhaseSpace::TreePhaseSpace(const std::vector<Particle> &decayChains, const EventType &type, TRandom *rndm)
-    : m_rand(rndm == nullptr ? (TRandom3 *)gRandom : (TRandom3 *)rndm), m_type(type) {
+TreePhaseSpace::TreePhaseSpace(const std::vector<Particle> &decayChains, const EventType &type, Random *rndm) : m_rand(rndm), m_type(type) {
   auto add_decay_chain = [this](Particle p) mutable {
     auto orderings = p.identicalDaughterOrderings();
     DEBUG("Adding tree: " << p);
@@ -56,23 +54,23 @@ void TreePhaseSpace::initialise_weights() {
 }
 
 template <unsigned N>
-void fill_event(Event &event, const std::vector<DecayChainStackBase *> &phsp, TRandom3 *rndm, const DiscreteDistribution &weight_distribution, double wmax) {
+void fill_event(Event &event, const std::vector<DecayChainStackBase *> &phsp, Random *rndm, const DiscreteDistribution &weight_distribution, double wmax) {
   std::pair<double, std::array<double, 2 * N - 1>> rt;
   const DecayChainStack<N> *node = nullptr;
   if(dynamic_cast<const DecayChainStack<N> *>(phsp[0]) == 0) FATAL("Failed to cast: " << phsp[0]->NP() << " " << N);
-
+  UniformDistribution u;
   unsigned nTrial = 0;
   do {
-    node = static_cast<const DecayChainStack<N> *>(phsp[weight_distribution(rndm)]);
-    rt = node->proposal(rndm);
+    node = static_cast<const DecayChainStack<N> *>(phsp[weight_distribution(*rndm)]);
+    rt = node->proposal(*rndm);
     nTrial++;
     if(nTrial > 50000) {
       ERROR("Tried " << nTrial << " and still no dice (pun intentional)"
                      << " " << std::get<0>(rt));
-      node->debug(rndm);
+      node->debug(*rndm);
     }
-  } while(std::get<0>(rt) < rndm->Uniform() * wmax);
-  node->fill_from_state(event.address(), std::get<1>(rt), rndm);
+  } while(std::get<0>(rt) < u(*rndm) * wmax);
+  node->fill_from_state(event.address(), std::get<1>(rt), *rndm);
 
   double genPdf = 0;
   for(unsigned int i = 0; i != phsp.size(); ++i) {
@@ -139,7 +137,7 @@ void TreePhaseSpace::recalculate_weights(const EventListSIMD &events) {
   m_dice = DiscreteDistribution(weights);
 }
 
-void TreePhaseSpace::setRandom(TRandom *rand) { m_rand = (TRandom3 *)rand; }
+void TreePhaseSpace::setRandom(Random *rand) { m_rand = rand; }
 
 EventType TreePhaseSpace::eventType() const { return m_type; }
 

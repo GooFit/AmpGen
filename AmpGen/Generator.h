@@ -13,6 +13,7 @@
 #include "AmpGen/ProfileClock.h"
 #include "AmpGen/ProgressBar.h"
 #include "AmpGen/MetaUtils.h"
+#include "AmpGen/Random.h"
 
 namespace AmpGen {
   template <typename phaseSpace_t = PhaseSpace> class Generator {
@@ -26,20 +27,21 @@ namespace AmpGen {
     EventType m_eventType;
     phaseSpace_t m_gps;
     size_t m_generatorBlock = {5000000};
-    TRandom *m_rnd = {gRandom};
+    Random *m_rnd;
     bool m_normalise = {true};
+    UniformDistribution m_uniform{0, 1};
 
   public:
     template <typename... ARGS> explicit Generator(const ARGS &...args) : m_gps(args...) {
       m_eventType = m_gps.eventType();
-      if(m_rnd != gRandom) setRandom(m_rnd);
+      m_rnd = m_gps.engine();
     }
 
     phaseSpace_t phsp() { return m_gps; }
 
-    void setRandom(TRandom *rand) {
+    void setRandom(Random *rand) {
       m_rnd = rand;
-      m_gps.setRandom(m_rnd);
+      m_gps.setRandom(rand);
     }
     void setBlockSize(const size_t &blockSize) { m_generatorBlock = blockSize; }
     void setNormFlag(const bool &normSetting) { m_normalise = normSetting; }
@@ -114,7 +116,7 @@ namespace AmpGen {
             WARNING("PDF value exceeds norm value: " << event.genPdf() << " > " << maxProb);
             event.print();
           }
-          if(event.genPdf() > maxProb * m_rnd->Rndm()) {
+          if(event.genPdf() > maxProb * m_uniform(*m_rnd)) {
             list.push_back(event);
             list.rbegin()->setGenPdf(pdf(event));
             efficiencyReport[event.index()] = true;

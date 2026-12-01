@@ -21,6 +21,7 @@
 #include "AmpGen/Utilities.h"
 #include "AmpGen/Generator.h"
 #include "AmpGen/ErrorPropagator.h"
+#include "AmpGen/Random.h"
 
 #ifdef _OPENMP
 #include <omp.h>
@@ -37,7 +38,6 @@ using EventList_type = AmpGen::EventList;
 
 #include <TH1.h>
 #include <TFile.h>
-#include <TRandom3.h>
 #include <TFitResult.h>
 
 using namespace AmpGen;
@@ -72,9 +72,8 @@ int main(int argc, char *argv[]) {
   if(dataFile == "") FATAL("Must specify input with option " << italic_on << "DataSample" << italic_off);
   if(pNames.value().size() == 0) FATAL("Must specify event type with option " << italic_on << " EventType" << italic_off);
 
-  TRandom3 rndm;
-  rndm.SetSeed(seed);
-  gRandom = &rndm;
+  Random rndm;
+  rndm.setSeed(seed);
 
   INFO("LogFile: " << logFile << "; Plots: " << plotFile);
 
