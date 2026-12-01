@@ -58,6 +58,7 @@ namespace AmpGen {
     Random *m_rand{nullptr};
     EventType m_type; ///< EventType to generate
     DiscreteDistribution m_dice;
+    UniformDistribution m_uniform;
     std::vector<unsigned> m_generatorRecord;
     double m_wmax{0};
     Property<bool> m_aggressiveOptimisation{this, "TreePhaseSpace::AggressiveOptimisation", false};

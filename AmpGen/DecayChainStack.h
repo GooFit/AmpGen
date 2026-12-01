@@ -36,6 +36,7 @@ namespace AmpGen {
       double bwWidth = 0;
       SmallVector<unsigned, N> lfs;
       SmallVector<unsigned, N> rfs;
+      UniformDistribution uniform;  
       Node(Type type = Type::Flat, const unsigned &l = 0, const unsigned &r = 0) : type(type), l(l), r(r) {};
       void print() const {
         std::string type_string = "";
@@ -73,15 +74,14 @@ namespace AmpGen {
         return 0;
       }
       double operator()(Random &rndm) const {
-        UniformDistribution u;
         switch(type) {
         case Type::BW: {
-          auto y = tan((phi_range.second - phi_range.first) * u(rndm));
+          auto y = tan((phi_range.second - phi_range.first) * uniform(rndm));
           auto mG = bwMass * bwWidth;
           auto s0 = bwMass * bwMass;
           return s0 + mG * (mG * y + range.first - s0) / (mG - y * (range.first - s0));
         }
-        case Type::Flat: return (range.second - range.first) * u(rndm) + range.first;
+        case Type::Flat: return (range.second - range.first) * uniform(rndm) + range.first;
         case Type::Stable: return range.first;
         case Type::QuasiStable: return range.first;
         }
@@ -122,7 +122,7 @@ namespace AmpGen {
     std::array<double, N> m_m0;
     std::array<Node, N - 1> m_nodes;
     double m_rhoMax = 1;
-
+    UniformDistribution m_uniform;
   public:
     DecayChainStack(const Particle &particle, bool aggressiveOptimisation) {
       auto fs = particle.getFinalStateParticles();
@@ -294,13 +294,12 @@ namespace AmpGen {
 
     void fill_from_state(double *event, const std::array<double, 2 * N - 1> &state, Random &rndm) const {
       for(int i = 0; i != N; ++i) event[4 * i + 3] = m_m0[i];
-      UniformDistribution u;
       for(auto n = m_nodes.rbegin(); n != m_nodes.rend(); ++n) {
         const auto &sl = state[n->l];
         const auto &sr = state[n->r];
         const auto &s = state[&(*n) - &(*m_nodes.begin()) + N];
-        const auto nz = 2 * u(rndm) - 1;
-        const auto phi = 2 * M_PI * u(rndm);
+        const auto nz = 2 * m_uniform(rndm) - 1;
+        const auto phi = 2 * M_PI * m_uniform(rndm);
         const auto p = 0.5 * std::sqrt(s * rho_2(s, sl, sr));
         const auto sZ = std::sqrt(1 - nz * nz);
         const auto nx = sZ * std::cos(phi);
@@ -325,12 +324,11 @@ namespace AmpGen {
     virtual AmpGen::Event makeEvent(Random &rndm) const {
       std::array<double, 2 * N - 1> state = {0};
       double rho_v = 1;
-      UniformDistribution u;
       do {
         auto rt = proposal(rndm);
         rho_v = std::get<0>(rt);
         state = std::get<1>(rt);
-      } while(rho_v < m_rhoMax * u(rndm));
+      } while(rho_v < m_rhoMax * m_uniform(rndm));
       AmpGen::Event event(N * 4);
       fill_from_state(event, state, rndm);
       return event;

@@ -54,11 +54,15 @@ void TreePhaseSpace::initialise_weights() {
 }
 
 template <unsigned N>
-void fill_event(Event &event, const std::vector<DecayChainStackBase *> &phsp, Random *rndm, const DiscreteDistribution &weight_distribution, double wmax) {
+void fill_event(Event &event, 
+                const std::vector<DecayChainStackBase *> &phsp, 
+                Random *rndm, 
+                const DiscreteDistribution &weight_distribution, 
+                const UniformDistribution& uniform, 
+                double wmax) {
   std::pair<double, std::array<double, 2 * N - 1>> rt;
   const DecayChainStack<N> *node = nullptr;
   if(dynamic_cast<const DecayChainStack<N> *>(phsp[0]) == 0) FATAL("Failed to cast: " << phsp[0]->NP() << " " << N);
-  UniformDistribution u;
   unsigned nTrial = 0;
   do {
     node = static_cast<const DecayChainStack<N> *>(phsp[weight_distribution(*rndm)]);
@@ -69,7 +73,7 @@ void fill_event(Event &event, const std::vector<DecayChainStackBase *> &phsp, Ra
                      << " " << std::get<0>(rt));
       node->debug(*rndm);
     }
-  } while(std::get<0>(rt) < u(*rndm) * wmax);
+  } while(std::get<0>(rt) < uniform(*rndm) * wmax);
   node->fill_from_state(event.address(), std::get<1>(rt), *rndm);
 
   double genPdf = 0;
@@ -88,7 +92,7 @@ template <unsigned N> real_v get_gen_pdf(const real_v *value, const std::vector<
 
 template <unsigned N>
 std::vector<double>
-calculate_weights(const EventListSIMD &events, const std::vector<DecayChainStackBase *> &phsp, const DiscreteDistribution &weight_distribution) {
+calculate_weights(const EventListSIMD &events, const std::vector<DecayChainStackBase *> &phsp, const DiscreteDistribution &weight_distribution, const UniformDistribution& uniform) {
   // procedure proposed in: https://arxiv.org/pdf/hep-ph/9405257.pdf
   std::vector<real_v> weights(phsp.size(), 0);
   for(unsigned block = 0; block < events.nBlocks(); ++block) {
@@ -105,16 +109,16 @@ Event TreePhaseSpace::makeEvent() {
   auto s = m_type.size();
   Event event(s * 4);
   switch(s) {
-  case(1): fill_event<1>(event, m_gen, m_rand, m_dice, m_wmax); break;
-  case(2): fill_event<2>(event, m_gen, m_rand, m_dice, m_wmax); break;
-  case(3): fill_event<3>(event, m_gen, m_rand, m_dice, m_wmax); break;
-  case(4): fill_event<4>(event, m_gen, m_rand, m_dice, m_wmax); break;
-  case(5): fill_event<5>(event, m_gen, m_rand, m_dice, m_wmax); break;
-  case(6): fill_event<6>(event, m_gen, m_rand, m_dice, m_wmax); break;
-  case(7): fill_event<7>(event, m_gen, m_rand, m_dice, m_wmax); break;
-  case(8): fill_event<8>(event, m_gen, m_rand, m_dice, m_wmax); break;
-  case(9): fill_event<9>(event, m_gen, m_rand, m_dice, m_wmax); break;
-  case(10): fill_event<10>(event, m_gen, m_rand, m_dice, m_wmax); break;
+  case(1): fill_event<1>(event, m_gen, m_rand, m_dice, m_uniform, m_wmax); break;
+  case(2): fill_event<2>(event, m_gen, m_rand, m_dice, m_uniform, m_wmax); break;
+  case(3): fill_event<3>(event, m_gen, m_rand, m_dice, m_uniform, m_wmax); break;
+  case(4): fill_event<4>(event, m_gen, m_rand, m_dice, m_uniform, m_wmax); break;
+  case(5): fill_event<5>(event, m_gen, m_rand, m_dice, m_uniform, m_wmax); break;
+  case(6): fill_event<6>(event, m_gen, m_rand, m_dice, m_uniform, m_wmax); break;
+  case(7): fill_event<7>(event, m_gen, m_rand, m_dice, m_uniform, m_wmax); break;
+  case(8): fill_event<8>(event, m_gen, m_rand, m_dice, m_uniform, m_wmax); break;
+  case(9): fill_event<9>(event, m_gen, m_rand, m_dice, m_uniform, m_wmax); break;
+  case(10): fill_event<10>(event, m_gen, m_rand, m_dice, m_uniform, m_wmax); break;
   }
   return event;
 }
@@ -122,16 +126,16 @@ Event TreePhaseSpace::makeEvent() {
 void TreePhaseSpace::recalculate_weights(const EventListSIMD &events) {
   std::vector<double> weights;
   switch(m_type.size()) {
-  case(1): weights = calculate_weights<1>(events, m_gen, m_dice); break;
-  case(2): weights = calculate_weights<2>(events, m_gen, m_dice); break;
-  case(3): weights = calculate_weights<3>(events, m_gen, m_dice); break;
-  case(4): weights = calculate_weights<4>(events, m_gen, m_dice); break;
-  case(5): weights = calculate_weights<5>(events, m_gen, m_dice); break;
-  case(6): weights = calculate_weights<6>(events, m_gen, m_dice); break;
-  case(7): weights = calculate_weights<7>(events, m_gen, m_dice); break;
-  case(8): weights = calculate_weights<8>(events, m_gen, m_dice); break;
-  case(9): weights = calculate_weights<9>(events, m_gen, m_dice); break;
-  case(10): weights = calculate_weights<10>(events, m_gen, m_dice); break;
+  case(1): weights = calculate_weights<1>(events, m_gen,  m_dice,  m_uniform); break;
+  case(2): weights = calculate_weights<2>(events, m_gen,  m_dice,  m_uniform); break;
+  case(3): weights = calculate_weights<3>(events, m_gen,  m_dice,  m_uniform); break;
+  case(4): weights = calculate_weights<4>(events, m_gen,  m_dice,  m_uniform); break;
+  case(5): weights = calculate_weights<5>(events, m_gen,  m_dice,  m_uniform); break;
+  case(6): weights = calculate_weights<6>(events, m_gen,  m_dice,  m_uniform); break;
+  case(7): weights = calculate_weights<7>(events, m_gen,  m_dice,  m_uniform); break;
+  case(8): weights = calculate_weights<8>(events, m_gen,  m_dice,  m_uniform); break;
+  case(9): weights = calculate_weights<9>(events, m_gen,  m_dice,  m_uniform); break;
+  case(10): weights = calculate_weights<10>(events, m_gen, m_dice, m_uniform); break;
   }
   for(int j = 0; j != m_gen.size(); ++j) { weights[j] = pow(weights[j] / events.size(), 0.5) * m_dice.probabilities()[j]; }
   m_dice = DiscreteDistribution(weights);
