@@ -26,9 +26,11 @@
 #include "AmpGen/Property.h"
 
 namespace AmpGen {
-  class LinearErrorPropagator;
+  #if USE_ROOT
+    class LinearErrorPropagator;
+    class FitFraction; 
+  #endif
   class MinuitParameterSet;
-  class FitFraction;
   class Particle;
 
   /** @class CoherentSum
@@ -95,7 +97,9 @@ namespace AmpGen {
     void debug(const Event &, const std::string & = "");
     void generateSourceCode(const std::string &, const double & = 1, bool = false);
 
+    #if USE_ROOT
     std::vector<FitFraction> fitFractions(const LinearErrorPropagator &, bool = false);
+    #endif
     auto matrixElements() const { return m_matrixElements; }
 
     std::map<std::string, std::vector<unsigned int>> getGroupedAmplitudes();

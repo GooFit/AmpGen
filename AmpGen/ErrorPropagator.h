@@ -11,12 +11,10 @@
 #include <utility>
 
 #include <TMatrixD.h>
-#include <TRandom3.h>
 
 #include "AmpGen/MinuitParameter.h"
 #include "AmpGen/MsgService.h"
 
-class TRandom3;
 
 namespace AmpGen {
   class MinuitParameterSet;
