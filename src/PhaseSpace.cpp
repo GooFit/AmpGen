@@ -19,7 +19,7 @@ PhaseSpace::PhaseSpace(const EventType &type, Random *rand) : m_rand(rand), m_ty
   setDecay(type.motherMass(), type.masses());
   if(type.isTimeDependent()) {
     DEBUG("Generating with time-dependence");
-    m_decayTime = ParticlePropertiesList::get(type.mother())->lifetime();
+    m_lifetime = ExponentialDistribution( ParticlePropertiesList::get(type.mother())->lifetime() );
   }
 }
 

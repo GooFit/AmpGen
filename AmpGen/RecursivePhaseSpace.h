@@ -37,7 +37,7 @@ namespace AmpGen {
 
   public:
     explicit RecursivePhaseSpace(const EventType &type);
-    RecursivePhaseSpace(const Particle &decayChain, const EventType &type, Random *rndm = nullptr);
+    RecursivePhaseSpace(const Particle &decayChain, const EventType &type, Random *rndm);
     std::vector<Node *> getFinalStates();
 
     void print(const size_t &offset = 0) const;

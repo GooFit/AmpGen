@@ -257,7 +257,9 @@ std::pair<unsigned, unsigned> EventType::dim() const { return m_dim; }
 
 std::string EventType::decayDescriptor() const { return mother() + "{" + vectorToString(m_particleNames, ",") + "}"; }
 
-Event EventType::makeEvent() const { return PhaseSpace(*this).makeEvent(); }
+Event EventType::makeEvent() const {
+  Random rndm; 
+  return PhaseSpace(*this, &rndm).makeEvent(); }
 
 std::string EventType::constructor_string() const { return mother() + " " + vectorToString(m_particleNames, " "); }
 

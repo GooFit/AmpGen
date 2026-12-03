@@ -21,8 +21,8 @@ namespace AmpGen {
   class PhaseSpace {
   public:
     PhaseSpace() = default;                                             ///< Empty constructor
-    explicit PhaseSpace(const EventType &type, Random *rand = nullptr); ///< Construct a phase space generator from an EventType
-    explicit PhaseSpace(const Particle &type, Random *rand = nullptr);  ///< Construct a phase space generator from a Particle
+    explicit PhaseSpace(const EventType &type, Random *rand); ///< Construct a phase space generator from an EventType
+    explicit PhaseSpace(const Particle &type, Random *rand);  ///< Construct a phase space generator from a Particle
 
     bool setDecay(const double &m0, const std::vector<double> &mass); ///< Set the parameters of this phase space generator
     void setRandom(Random *rand) { m_rand = rand; }                   ///< Set the random number used by this phase space generator
@@ -39,10 +39,9 @@ namespace AmpGen {
     double m_mass[18] = {0};    ///< Masses of particles in the final state
     double m_teCmTm = {0};      ///< Total energy in the rest frame minus the total mass
     double m_wtMax = {0};       ///< Maximum weight of an event
-    double m_decayTime = {0};   ///< Proper decay time of the particle
     Random *m_rand = {nullptr}; ///< Random number generator
     UniformDistribution m_uniform{0, 1};
-    ExponentialDistribution m_lifetime{m_decayTime};
+    ExponentialDistribution m_lifetime{0};
     EventType m_type; ///< EventType to generate
 
     double q(double a, double b, double c) const; ///< Breakup momentum of a particle with mass a decaying to decay products with masses b and c.

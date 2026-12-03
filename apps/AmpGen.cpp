@@ -58,8 +58,7 @@ template <class T> void generateSource(T &pdf, const std::string &sourceFile, Mi
     INFO("Normalising PDF");
     Random rnd(seed);
     unsigned d_i = pdf.eventType().dim().first;
-    Generator<PhaseSpace> phsp(pdf.eventType());
-    phsp.setRandom(&rnd);
+    Generator<PhaseSpace> phsp(pdf.eventType(), &rnd);
     EventList_t normEvents = phsp.generate(nEvents);
     if constexpr(std::is_same<T, CoherentSum>::value) pdf.prepare();
     double pMax = 0;
@@ -107,13 +106,13 @@ void generateEvents(EventList &events, pdf_t &pdf, const phspTypes &phsp_type, c
   };
 
   if(phsp_type == phspTypes::PhaseSpace) {
-    Generator<PhaseSpace> signalGenerator(events.eventType());
+    Generator<PhaseSpace> signalGenerator(events.eventType(), rndm);
     fill(signalGenerator);
   } else if(phsp_type == phspTypes::RecursivePhaseSpace) {
-    Generator<RecursivePhaseSpace> signalGenerator(getTopology(pdf), events.eventType());
+    Generator<RecursivePhaseSpace> signalGenerator(getTopology(pdf), events.eventType(), rndm);
     fill(signalGenerator);
   } else if(phsp_type == phspTypes::TreePhaseSpace) {
-    Generator<TreePhaseSpace> signalGenerator(getDecayChains(pdf), events.eventType());
+    Generator<TreePhaseSpace> signalGenerator(getDecayChains(pdf), events.eventType(), rndm);
     fill(signalGenerator);
   } else {
     FATAL("Phase space configuration: " << phsp_type << " is not supported");

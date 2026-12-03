@@ -39,8 +39,8 @@ namespace AmpGen {
   public:
     TreePhaseSpace() = default;
     explicit TreePhaseSpace(const EventType &type);
-    TreePhaseSpace(const Particle &decayChain, const EventType &type, Random *rndm = nullptr);
-    TreePhaseSpace(const std::vector<Particle> &decayChains, const EventType &type, Random *rndm = nullptr);
+    TreePhaseSpace(const Particle &decayChain, const EventType &type, Random *rndm);
+    TreePhaseSpace(const std::vector<Particle> &decayChains, const EventType &type, Random *rndm);
     ~TreePhaseSpace();
 
     void setRandom(Random *rand);

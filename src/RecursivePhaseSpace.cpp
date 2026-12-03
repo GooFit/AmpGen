@@ -16,7 +16,7 @@ RecursivePhaseSpace::RecursivePhaseSpace(const Particle &decayChain, const Event
   for(auto &d : decayChain.daughters()) {
     masses.push_back(d->mass());
     m_nodes.emplace_back(d->name());
-    auto decayForThisStep = std::make_shared<RecursivePhaseSpace>(*d, type);
+    auto decayForThisStep = std::make_shared<RecursivePhaseSpace>(*d, type, rndm);
     if(decayForThisStep->size() != 0) {
       m_nodes.rbegin()->decayProds = decayForThisStep;
       INFO("Decaying particle: " << decayChain.name() << " to " << decayChain.daughters().size() << " decay products");
