@@ -69,17 +69,20 @@ jobs:
       - name: Unit tests
         run: |
           mkdir xml 
+          rc=0
           for x in build/bin/test/test_*; do 
             name=$(basename $x)
-            $x --log_level=all 
-            $x --log_level=all --log_format=JUNIT > xml/${name}.xml 
+            $x --log_level=all || rc=1
+            $x --log_level=all --log_format=JUNIT > xml/${name}.xml || rc=1
             sed -n '/^<?xml version="1.0" encoding="UTF-8"?>$/,$p' xml/${name}.xml > xml/${name}.xml-i
             mv xml/${name}.xml-i xml/${name}.xml
           done
+          exit $rc
         env:
           CTEST_OUTPUT_ON_FAILURE: true
 
       - name: Upload Unit Test Results
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: Results (${{ runner.os }}, ${{matrix.simd}}, use_root=${{matrix.use_root}} )
@@ -91,10 +94,12 @@ jobs:
           export PYTHONPATH=$PWD/python:$PYTHONPATH
           export PATH=$PATH:$PWD/build/bin
           export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:$PWD/build/lib 
+          rc=0
           for x in test/model/*.opt ; do
             name=$(basename $x)
-            timeout -s SIGSEGV 60 pytest -sq test/python/test_model.py --model $x --junit-xml=${name}-${{matrix.simd}}-${{matrix.use_root}}-${{runner.os}}.xml
+            timeout -s SIGSEGV 60 pytest -sq test/python/test_model.py --model $x --junit-xml=${name}-${{matrix.simd}}-${{matrix.use_root}}-${{runner.os}}.xml || rc=1
           done
+          exit $rc
       - name: upload model test results
         if: always()
         uses: pmeier/pytest-results-action@main
