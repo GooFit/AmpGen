@@ -13,9 +13,11 @@
 #include "AmpGen/NumericalIntegration.h"
 #include "AmpGen/ProfileClock.h"
 
+#if USE_ROOT
 class TGraph;
 class TH1D;
 class TH2D;
+#endif
 
 namespace AmpGen {
   class Event;
@@ -54,6 +56,7 @@ namespace AmpGen {
     void setMin();
     void setMother(const double &s);
 
+#if USE_ROOT
     TH1D *makePlot(const std::function<double(const double *)> &fcn, const Projection &projection, const std::string &name, const size_t &nSamples = 1000000);
 
     TH2D *makePlot(const std::function<double(const double *)> &fcn, const Projection2D &projection, const std::string &name, const size_t &nSamples = 1000000);
@@ -61,6 +64,7 @@ namespace AmpGen {
     sqCo getCoordinates(const Event &evt) const;
 
     TGraph *makeBoundaryGraph(const Projection2D &) const;
+#endif
 
   private:
     double m_min;

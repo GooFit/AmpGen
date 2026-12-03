@@ -93,7 +93,12 @@ target_compile_features(lib${PROJECT_NAME} PUBLIC ${AMPGEN_CXX_STANDARD})
 
 
 if ( NOT DEFINED GSL_LIBRARIES )
-  find_package(GSL)
+  if( USE_ROOT )
+    find_package(GSL)
+  else()
+    # without ROOT the builtin GSL is unavailable, so a system GSL is required
+    find_package(GSL REQUIRED)
+  endif()
 endif()
 
 if( USE_OPENMP )
@@ -175,7 +180,7 @@ endif()
 
 target_compile_definitions(libAmpGen PUBLIC
   "USE_MVEC=$<BOOL:${USE_MVEC} AND ${libmvec}>"
-  "USE_ROOT=${USE_ROOT}"
+  "USE_ROOT=$<BOOL:${USE_ROOT}>"
 )
 
 target_compile_definitions(libAmpGen PRIVATE

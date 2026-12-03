@@ -5,9 +5,6 @@
 #include <tuple>
 #include <vector>
 
-#include <TLorentzVector.h>
-#include <TVector3.h>
-
 namespace AmpGen {
   class Event;
 
@@ -64,27 +61,6 @@ namespace AmpGen {
   std::vector<double> rotate(const std::vector<double> &input, const std::vector<double> &n, const double &v);
   void boost(Event &evt, const std::tuple<double, double, double> &n, const double &v);
   void rotate(Event &evt, const std::tuple<double, double, double> &n, const double &v);
-
-  void rotateBasis(Event &evt, const TVector3 &p1, const TVector3 &p2, const TVector3 &p3);
-
-  /** @ingroup Kin function dotProduct
-      @brief Helper function to calculate the (space-like) dot product between vectors p1 and p2 in the rest frame of pX.
-      Helper function to calculate the (space-like) dot product between vectors p1 and p2 in the rest frame of pX, which is given by
-      @f[
-         d = \left( -g_{\mu\nu} + \frac{p_X^{\mu}p_X^{\nu}}{p_X^2} \right) p_1^{\mu} p_2^{\nu}
-      @f]
-    */
-  double dotProduct(const TLorentzVector &p1, const TLorentzVector &p2, const TLorentzVector &pX);
-
-  /** @ingroup Kin function pFromEvent
-      @brief Helper function to extract a TLorentzVector of the ith decay product from an AmpGen::Event.
-    */
-  TLorentzVector pFromEvent(const Event &evt, const unsigned &ref);
-
-  /** @ingroup Kin function pFromEvent
-      @brief Helper function to extract a TLorentzVector of the sum of {2} decay product from an AmpGen::Event.
-    */
-  TLorentzVector pFromEvent(const Event &evt, const std::vector<unsigned> &ref);
 
 } // namespace AmpGen
 #endif

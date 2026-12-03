@@ -15,9 +15,11 @@
 #include <cstddef>
 #include <algorithm>
 
+#if USE_ROOT
 #include <TH1D.h>
 #include <TH2D.h>
 #include <TTree.h>
+#endif
 
 #ifdef _OPENMP
 #include <omp.h>
@@ -47,9 +49,11 @@ namespace AmpGen {
     template <class... ARGS> EventListSIMD(const std::vector<std::string> &fname, const EventType &evtType, const ARGS &...args) : EventListSIMD(evtType) {
       for(auto &f : fname) loadFromFile(f, ArgumentPack(args...));
     }
+#if USE_ROOT
     template <class... ARGS> EventListSIMD(TTree *tree, const EventType &evtType, const ARGS &...args) : EventListSIMD(evtType) {
       loadFromTree(tree, ArgumentPack(args...));
     }
+#endif
     EventListSIMD(const EventList &other);
     const real_v *data() const { return m_data.data(); }
     operator Store<real_v, Alignment::AoS>() const { return m_data; }
@@ -85,9 +89,11 @@ namespace AmpGen {
     size_t nBlocks() const { return m_data.nBlocks(); }
     void setEventType(const EventType &type) { m_eventType = type; }
     void add(const EventListSIMD &evts);
-    void loadFromTree(TTree *tree, const ArgumentPack &args);
     void loadFromFile(const std::string &fname, const ArgumentPack &args);
     void clear();
+
+#if USE_ROOT
+    void loadFromTree(TTree *tree, const ArgumentPack &args);
 
     TTree *tree(const std::string &name, const std::vector<std::string> &extraBranches = {}) const;
 
@@ -115,6 +121,7 @@ namespace AmpGen {
     TH2D *makeProjection(const Projection2D &projection, const ARGS &...args) {
       return makeProjection(projection, ArgumentPack(args...));
     }
+#endif
 
     template <typename functor> EventListSIMD &transform(functor &&fcn) {
       for(auto &event : *this) fcn(event);

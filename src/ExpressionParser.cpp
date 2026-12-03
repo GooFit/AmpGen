@@ -140,7 +140,7 @@ ExpressionParser::ExpressionParser() {
   add_multi_arg("Ternary",
                 std::function<Expression(Expression, Expression, Expression)>([](Expression A, Expression B, Expression C) { return Ternary(A, B, C); }));
   add_multi_arg("Secret", std::function<Expression(std::string, double, double)>(
-                            [](std::string key, double min, double max) { return TRandom3(FNV1a_hash(key)).Uniform(min, max); }));
+                            [](std::string key, double min, double max) { return UniformDistribution(min, max)( Random(FNV1a_hash(key)); }));
 
   /// the order of operations matters here
   add_binary("^", [](const auto &A, const auto &B) { return fcn::pow(A, B); });

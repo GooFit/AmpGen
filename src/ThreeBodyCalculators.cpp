@@ -1,3 +1,4 @@
+#if USE_ROOT
 #include <Math/AllIntegrationTypes.h>
 #include <Math/IFunctionfwd.h>
 #include <Math/ParamFunctor.h>
@@ -6,6 +7,7 @@
 #include <TH2.h>
 #include <TF1.h>
 #include <TGraph.h>
+#endif
 #include <memory.h>
 #include <stddef.h>
 #include <algorithm>
@@ -51,6 +53,7 @@ template <class FCN> double dispersive(FCN &fcn, const double &s, double min, do
   return 0;
 }
 
+#if USE_ROOT
 TGraph *ThreeBodyCalculator::runningMass(const double &mass, const double &min, const double &max, const size_t &nSteps, const size_t &nSubtractions) {
   double s0 = mass * mass;
   auto width0 = (*m_mps)[m_name + "_width"]->mean() / getWidth(s0);
@@ -110,6 +113,7 @@ TGraph *ThreeBodyCalculator::fastRunningMass(const double &mass, const double &m
   }
   return dispersiveTerm;
 }
+#endif
 
 double ThreeBodyCalculator::PartialWidth::getWidth(const double &s) {
   integrator.setMother(s);
@@ -188,6 +192,7 @@ void ThreeBodyCalculator::prepare() {
   for(auto &w : m_widths) w.totalWidth.prepare();
 }
 
+#if USE_ROOT
 TGraph *ThreeBodyCalculator::widthGraph(const double &mNorm) {
   setNorm(mNorm);
   TGraph *g = new TGraph();
@@ -199,6 +204,7 @@ TGraph *ThreeBodyCalculator::widthGraph(const double &mNorm) {
   }
   return g;
 }
+#endif
 
 ThreeBodyCalculator::PartialWidth::PartialWidth(const EventType &evt, MinuitParameterSet &mps)
     : fcs(evt, mps, ""), integrator(1, evt.mass(0) * evt.mass(0), evt.mass(1) * evt.mass(1), evt.mass(2) * evt.mass(2)), type(evt) {

@@ -1,6 +1,5 @@
 #include "AmpGen/DalitzIntegrator.h"
 
-#include <TLorentzVector.h>
 #include <iostream>
 #include <cmath>
 
@@ -9,6 +8,8 @@
 #include "AmpGen/Event.h"
 #include "AmpGen/MsgService.h"
 #include "AmpGen/Projection.h"
+
+#if USE_ROOT
 #include "RtypesCore.h"
 #include "TF2.h"
 #include "TH1.h"
@@ -16,6 +17,7 @@
 #include "TRandom.h"
 #include "TRandom3.h"
 #include "TGraph.h"
+#endif
 #include <math.h>
 
 #if ENABLE_AVX
@@ -36,12 +38,16 @@ void DalitzIntegrator::set(const double &s0, const double &s1, const double &s2,
   m_s3 = s3;
   setMother(s0);
 }
+
+namespace {
+  // Minkowski dot product of (px, py, pz, E) four-vectors, matching TLorentzVector::Dot
+  double dot4(const double *a, const double *b) { return a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]; }
+} // namespace
+
 double DalitzIntegrator::sqDp1(const Event &evt) const {
-  TLorentzVector p1(evt.address(0));
-  TLorentzVector p2(evt.address(4));
-  TLorentzVector p3(evt.address(8));
-  TLorentzVector pA = p1 + p2;
-  auto arg = 2 * (pA.Mag() - m_min) / (m_max - m_min) - 1;
+  double pA[4] = {evt[0] + evt[4], evt[1] + evt[5], evt[2] + evt[6], evt[3] + evt[7]};
+  double magA = std::sqrt(pA[0] * pA[0] + pA[1] * pA[1] + pA[2] * pA[2]);
+  auto arg = 2 * (magA - m_min) / (m_max - m_min) - 1;
   if(arg > 1 || arg < -1) {
     ERROR("Argument: " << arg << " is out-of-bounds");
     return -1;
@@ -49,11 +55,12 @@ double DalitzIntegrator::sqDp1(const Event &evt) const {
   return acos(arg) / M_PI;
 }
 double DalitzIntegrator::sqDp2(const Event &evt) const {
-  TLorentzVector p1(evt.address(0));
-  TLorentzVector p2(evt.address(4));
-  TLorentzVector p3(evt.address(8));
-  TLorentzVector pA = p1 + p2;
-  return std::acos(dotProduct(p1, p3, pA) / std::sqrt(dotProduct(p1, p1, pA) * dotProduct(p3, p3, pA))) / M_PI;
+  const double *p1 = evt.address(0);
+  const double *p3 = evt.address(8);
+  double pA[4] = {evt[0] + evt[4], evt[1] + evt[5], evt[2] + evt[6], evt[3] + evt[7]};
+  // space-like dot product in the rest frame of pA
+  auto dotRest = [&](const double *a, const double *b) { return -dot4(a, b) + dot4(a, pA) * dot4(b, pA) / dot4(pA, pA); };
+  return std::acos(dotRest(p1, p3) / std::sqrt(dotRest(p1, p1) * dotRest(p3, p3))) / M_PI;
 }
 
 void DalitzIntegrator::setEvent(const sqCo &x, real_v *event) const {
@@ -180,6 +187,7 @@ nSamples )
 }
 */
 
+#if USE_ROOT
 TGraph *DalitzIntegrator::makeBoundaryGraph(const Projection2D &projection) const {
   AmpGen::Event event(12);
   auto setEventScalar = [this, &event](const double &f, const double &g) mutable {
@@ -222,3 +230,4 @@ TGraph *DalitzIntegrator::makeBoundaryGraph(const Projection2D &projection) cons
   }
   return gr;
 }
+#endif
