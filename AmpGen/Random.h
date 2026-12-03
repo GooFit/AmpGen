@@ -1,7 +1,7 @@
 #pragma once
 
 #if USE_ROOT
-#include <TRandom.h>
+#include <TRandom3.h>
 #else
 #include <random>
 #endif
@@ -41,7 +41,7 @@ namespace AmpGen {
     {};
     double operator()(Random &engine) const {
 #if USE_ROOT
-      return engine.Uniform(m_min, m_max);
+      return engine.m_engine.Uniform(m_min, m_max);
 #else
       return m_dist(engine.m_engine);
 #endif
@@ -66,7 +66,7 @@ namespace AmpGen {
     {};
     double operator()(Random &engine) {
 #if USE_ROOT
-      return engine.Exp(m_tau);
+      return engine.m_engine.Exp(m_tau);
 #else
       return m_dist(engine.m_engine);
 #endif
@@ -86,7 +86,7 @@ namespace AmpGen {
     std::tuple<double, double, double> operator()(Random &engine) const {
 #if USE_ROOT
       double px, py, pz;
-      engine.Sphere(px, py, pz);
+      engine.m_engine.Sphere(px, py, pz, 1);
       return {px, py, pz};
 #else
       auto cZ = 2 * m_dist(engine.m_engine) - 1;
@@ -95,6 +95,8 @@ namespace AmpGen {
       return std::tuple<double, double, double>{sZ * cos(phi), sZ * sin(phi), cZ};
 #endif
     }
+#if !USE_ROOT 
     mutable std::uniform_real_distribution<double> m_dist{0, 1};
+#endif
   };
 }
