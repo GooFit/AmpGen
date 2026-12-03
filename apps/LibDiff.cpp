@@ -72,7 +72,8 @@ int main(int argc, char **argv) {
   OptionsParser::setArgs(argc, argv);
   auto t = EventType(Property<strings>(nullptr, "EventType"));
   std::cout << "Testing difference beween two libraries..." << std::endl;
-  PhaseSpace phsp(t);
+  Random rndm; 
+  PhaseSpace phsp(t, &rndm);
   auto event = phsp.makeEvent();
   auto event2 = phsp.makeEvent();
   std::string lib = Property<std::string>(nullptr, "Lib", "");

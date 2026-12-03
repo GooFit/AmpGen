@@ -53,11 +53,11 @@ int main(int argc, char *argv[]) {
 #endif
 
   INFO("Output : " << logFile << " plots = " << plotFile);
-
+  Random rndm;
   for(size_t i = 0; i < datasets.value().size(); i += 2) {
     data.emplace_back(datasets.value()[i]);
     if(datasets.value()[i + 1] == "FLAT")
-      mcs.emplace_back(Generator<>(data.rbegin()->eventType()).generate(1e6));
+      mcs.emplace_back(Generator<>(data.rbegin()->eventType(), &rndm).generate(1e6));
     else
       mcs.emplace_back(datasets.value()[i + 1], data.rbegin()->eventType(), GetGenPdf(true));
   }

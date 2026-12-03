@@ -86,10 +86,11 @@ private:
 template <class PDF> struct normalised_pdf {
   PDF pdf;
   complex_t norm;
+  Random rndm; 
   normalised_pdf() = default;
   normalised_pdf(const EventType &type, MinuitParameterSet &mps, const DTYieldCalculator &yc) : pdf(type, mps) {
     ProfileClock pc;
-    auto normEvents = Generator<PhaseSpace>(type).generate(1e6);
+    auto normEvents = Generator<PhaseSpace>(type, &rndm).generate(1e6);
     double n = 0;
     pdf.prepare();
 #pragma omp parallel for reduction(+ : n)
@@ -131,11 +132,12 @@ private:
   bool m_printed = {false};
   bool m_ignoreQc = {Property<bool>(this, "IgnoreQC", false)};
   size_t m_blockSize = {1000000};
+  Random rndm;
 
 public:
-  template <class T> std::tuple<double, double, double> z(T &t1, T &t2, const EventType &type) const {
+  template <class T> std::tuple<double, double, double> z(T &t1, T &t2, const EventType &type)  {
     double n1(0), n2(0), zR(0), zI(0);
-    auto normEvents = Generator<PhaseSpace>(type).generate(m_blockSize);
+    auto normEvents = Generator<PhaseSpace>(type, &rndm).generate(m_blockSize);
 #pragma omp parallel for reduction(+ : zR, zI, n1, n2)
     for(size_t i = 0; i < m_blockSize; ++i) {
       auto p1 = t1(normEvents[i]);
@@ -152,8 +154,8 @@ public:
   }
   Psi3770(ModelStore &models, const EventType &signalType, const EventType &tagType)
       : m_signalType(signalType), m_tagType(tagType), m_signal(models.find<T1>(m_signalType)), m_signalBar(models.find<T1>(m_signalType.conj(true))),
-        m_tag(models.find<T2>(m_tagType)), m_tagBar(models.find<T2>(m_tagType.conj(true))), m_signalPhsp(m_signalType), m_tagPhsp(m_tagType),
-        m_headPhsp(EventType({"psi(3770)0", "D0", "Dbar0"})) {
+        m_tag(models.find<T2>(m_tagType)), m_tagBar(models.find<T2>(m_tagType.conj(true))), m_signalPhsp(m_signalType, &rndm), m_tagPhsp(m_tagType, &rndm),
+        m_headPhsp(EventType({"psi(3770)0", "D0", "Dbar0"}), &rndm) {
     INFO("Type         = " << m_signalType << " x " << m_tagType.conj(true) << "] - [" << m_signalType.conj(true) << " x " << m_tagType << "]");
     auto z1 = z(m_signal, m_signalBar, m_signalType);
     auto z2 = z(m_tag, m_tagBar, m_tagType);

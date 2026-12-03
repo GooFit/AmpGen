@@ -92,7 +92,8 @@ int main(int argc, char *argv[]) {
     }
     if(datasets.value()[i + 1] == "FLAT") {
       // Generate data sets for normalisation (NO ACCEPTANCE)
-      mcs.emplace_back(Generator<>(eventType).generate(5e6));
+      Random rndm; 
+      mcs.emplace_back(Generator<>(eventType, &rndm).generate(5e6));
       INFO("Generated: 5e6 events for integrals");
     } else {
       // Load simulated data sets for normalisation:
