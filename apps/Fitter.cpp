@@ -197,7 +197,7 @@ int main(int argc, char *argv[]) {
   if(perturb) {
     for(auto &param : MPS) {
       if(!param->isFree()) continue;
-      // param->setCurrentFitVal(rndm.Gaus(param->mean(), param->err()));
+      param->setCurrentFitVal(GaussianDistribution(param->mean(), param->err())(rndm));
     }
   }
   EventType evtType(evtType_particles);

@@ -78,6 +78,55 @@ namespace AmpGen {
 #endif
   };
 
+  class GaussianDistribution {
+  public:
+    GaussianDistribution(double mean = 0, double sigma = 1)
+        :
+#if USE_ROOT
+          m_mean(mean), m_sigma(sigma)
+#else
+          m_dist(mean, sigma)
+#endif
+    {};
+    double operator()(Random &engine) const {
+#if USE_ROOT
+      return engine.m_engine.Gaus(m_mean, m_sigma);
+#else
+      return m_dist(engine.m_engine);
+#endif
+    }
+#if USE_ROOT
+    double m_mean;
+    double m_sigma;
+#else
+    mutable std::normal_distribution<double> m_dist;
+#endif
+  };
+
+  class PoissonDistribution {
+  public:
+    PoissonDistribution(double mean)
+        :
+#if USE_ROOT
+          m_mean(mean)
+#else
+          m_dist(mean)
+#endif
+    {};
+    int operator()(Random &engine) const {
+#if USE_ROOT
+      return engine.m_engine.Poisson(m_mean);
+#else
+      return m_dist(engine.m_engine);
+#endif
+    }
+#if USE_ROOT
+    double m_mean;
+#else
+    mutable std::poisson_distribution<int> m_dist;
+#endif
+  };
+
   /// Generate points randomly on a sphere
   class SphericalDistribution {
   public:

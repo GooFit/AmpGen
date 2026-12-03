@@ -161,7 +161,7 @@ int main(int argc, char **argv) {
   Random rand;
   rand.setSeed(options.seed + 934534);
 
-  // if(poissonVaryYield) nEvents.set(rand.Poisson(nEvents));
+  if(poissonVaryYield) nEvents.set(PoissonDistribution(nEvents)(rand));
   MinuitParameterSet MPS;
   MPS.loadFromStream();
 
