@@ -58,7 +58,6 @@ namespace AmpGen {
   double PHI(const Event &evt);
   double phi(const Event &evt, int i, int j, int k, int w);
 
-  std::vector<double> rotate(const std::vector<double> &input, const std::vector<double> &n, const double &v);
   void boost(Event &evt, const std::tuple<double, double, double> &n, const double &v);
   void rotate(Event &evt, const std::tuple<double, double, double> &n, const double &v);
 
