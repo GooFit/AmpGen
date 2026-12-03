@@ -50,7 +50,12 @@ jobs:
       - name: Build
         run: cmake --build build -j "$(getconf _NPROCESSORS_ONLN)"
       - name: Run
-        run: ./build/bin/AmpGen options/example_b2kstarll.opt --CompilerWrapper::Verbose --nEvents 10000
+        run: |
+          if [[ ${{matrix.use_root}} == "ON" ]] ; then
+            ./build/bin/AmpGen options/example_b2kstarll.opt --CompilerWrapper::Verbose --nEvents 10000
+          else
+            ./build/bin/AmpGen options/example_b2kstarll.opt --CompilerWrapper::Verbose --nEvents 10000 --Output AmpGenOutput.bin
+          fi
       - name: Generate
         run: |
           if [[ ${{matrix.use_root}} == "ON" ]] ; then 
