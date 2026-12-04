@@ -72,11 +72,12 @@ jobs:
           rc=0
           for x in build/bin/test/test_*; do 
             name=$(basename $x)
-            $x --log_level=all || rc=1
+            $x --log_level=all --log_format=JUNIT > xml/${name}.xml || rc=1
             if [[ rc == "1" ]] ; then 
               echo "test: $x FAILED"
-            fi 
-            $x --log_level=all --log_format=JUNIT > xml/${name}.xml || rc=1
+            else
+              echo "test: $x SUCCESS"
+            fi  
             sed -n '/^<?xml version="1.0" encoding="UTF-8"?>$/,$p' xml/${name}.xml > xml/${name}.xml-i
             mv xml/${name}.xml-i xml/${name}.xml
           done
