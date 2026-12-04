@@ -69,7 +69,7 @@ jobs:
       - name: Unit tests
         run: |
           mkdir xml
-          set -e
+          set -x
           rc=0
           for x in build/bin/test/test_*; do 
             name=$(basename $x)
