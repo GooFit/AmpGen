@@ -73,7 +73,7 @@ jobs:
           for x in build/bin/test/test_*; do 
             name=$(basename $x)
             $x --log_level=all --log_format=JUNIT > xml/${name}.xml || rc=1
-            if [ rc -eq 0 ] ; then 
+            if [ "$rc" -eq 0 ] ; then 
               echo "test: $x SUCCESS"
             else
               echo "test: $x FAILED"
