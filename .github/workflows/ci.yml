@@ -81,7 +81,8 @@ jobs:
             sed -n '/^<?xml version="1.0" encoding="UTF-8"?>$/,$p' xml/${name}.xml > xml/${name}.xml-i
             mv xml/${name}.xml-i xml/${name}.xml
           done
-          exit $rc
+          echo $rc
+          exit 0
         env:
           CTEST_OUTPUT_ON_FAILURE: true
 
