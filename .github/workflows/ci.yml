@@ -69,7 +69,7 @@ jobs:
       - name: Unit tests
         run: |
           mkdir xml
-          set -x
+          set -euo pipefail
           rc=0
           for x in build/bin/test/test_*; do 
             name=$(basename $x)
@@ -83,7 +83,7 @@ jobs:
             mv xml/${name}.xml-i xml/${name}.xml
           done
           echo $rc
-          exit 0
+          
         env:
           CTEST_OUTPUT_ON_FAILURE: true
 
