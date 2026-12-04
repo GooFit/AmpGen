@@ -30,6 +30,7 @@ double PhaseSpace::q(double m, double m1, double m2) const {
 }
 
 void PhaseSpace::fill(double *output, unsigned width) {
+  if( m_rand == nullptr ) FATAL("Random engine not initialised"); 
   std::array<double, kMAXP> rno;
   std::array<double, kMAXP> pd;
   std::array<double, kMAXP> invMas;
