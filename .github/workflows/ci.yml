@@ -68,7 +68,8 @@ jobs:
           CTEST_OUTPUT_ON_FAILURE: true
       - name: Unit tests
         run: |
-          mkdir xml 
+          mkdir xml
+          set -e
           rc=0
           for x in build/bin/test/test_*; do 
             name=$(basename $x)
