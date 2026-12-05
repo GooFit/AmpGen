@@ -72,9 +72,8 @@ int main(int argc, char *argv[]) {
   if(dataFile == "") FATAL("Must specify input with option " << italic_on << "DataSample" << italic_off);
   if(pNames.value().size() == 0) FATAL("Must specify event type with option " << italic_on << " EventType" << italic_off);
 
-  TRandom3 rndm;
-  rndm.SetSeed(seed);
-  gRandom = &rndm;
+  Random rndm;
+  rndm.setSeed(seed);
 
   INFO("LogFile: " << logFile << "; Plots: " << plotFile);
 

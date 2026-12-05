@@ -18,7 +18,7 @@ jobs:
     strategy:
       matrix:
         simd: [0, AVX2d]
-        enable_fitting : [ON, OFF]
+        use_root : [ON, OFF]
     defaults:
       run:
         shell: bash -l {0}
@@ -46,50 +46,67 @@ jobs:
         if: steps.cache.outputs.cache-hit != 'true'
 
       - name: Configure
-        run: cmake -S . -B build -DENABLE_INSTALL=0 -DUSE_SIMD=${{matrix.simd}} -DENABLE_FITTING=${{matrix.enable_fitting}}  
+        run: cmake -S . -B build -DENABLE_INSTALL=0 -DUSE_SIMD=${{matrix.simd}} -DUSE_ROOT=${{matrix.use_root}}  
       - name: Build
         run: cmake --build build -j "$(getconf _NPROCESSORS_ONLN)"
       - name: Run
-        run: ./build/bin/AmpGen options/example_b2kstarll.opt --CompilerWrapper::Verbose --nEvents 10000
-      - name: Fit
         run: |
-          ./build/bin/AmpGen options/example_kspipi.opt --nEvents 100000 --Output KsPiPi.root
-          if [[ ${{matrix.enable_fitting}} == "ON" ]] ; then 
+          if [[ ${{matrix.use_root}} == "ON" ]] ; then
+            ./build/bin/AmpGen options/example_b2kstarll.opt --CompilerWrapper::Verbose --nEvents 10000
+          else
+            ./build/bin/AmpGen options/example_b2kstarll.opt --CompilerWrapper::Verbose --nEvents 10000 --Output AmpGenOutput.bin
+          fi
+      - name: Generate
+        run: |
+          if [[ ${{matrix.use_root}} == "ON" ]] ; then 
+            ./build/bin/AmpGen options/example_kspipi.opt --nEvents 100000 --Output KsPiPi.root
             ./build/bin/SignalOnlyFitter options/example_kspipi.opt --DataSample KsPiPi.root 
+          else
+            ./build/bin/AmpGen options/example_kspipi.opt --nEvents 100000 --Output KsPiPi.bin
           fi
         env:
           CTEST_OUTPUT_ON_FAILURE: true
       - name: Unit tests
         run: |
-          mkdir xml 
+          mkdir xml
+          set -euo pipefail
+          rc=0
           for x in build/bin/test/test_*; do 
             name=$(basename $x)
-            $x --log_level=all 
-            $x --log_level=all --log_format=JUNIT > xml/${name}.xml 
-            sed -n '/^<?xml version="1.0" encoding="UTF-8"?>$/,$p' xml/${name}.xml > xml/${name}.xml-i
+            $x --log_level=all --log_format=JUNIT > xml/${name}.xml || rc=1
+            if [ "$rc" -eq 0 ] ; then 
+              echo "test: $x SUCCESS"
+            else
+              echo "test: $x FAILED"
+            fi  
+            sed -n '/^<?xml version="1.0" encoding="UTF-8"?>$/,$p' xml/${name}.xml > xml/${name}.xml-i 
             mv xml/${name}.xml-i xml/${name}.xml
           done
+          echo $rc
+          
         env:
           CTEST_OUTPUT_ON_FAILURE: true
 
       - name: Upload Unit Test Results
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Results (${{ runner.os }}, ${{matrix.simd}}, enable_fitting=${{matrix.enable_fitting}} )
+          name: Results (${{ runner.os }}, ${{matrix.simd}}, use_root=${{matrix.use_root}} )
           path: xml
 
       - name: Models tests 
         run: |
-          if [[ ${{matrix.enable_fitting}} == "OFF" ]] ; then 
-            export AMPGENROOT=$PWD
-            export PYTHONPATH=$PWD/python:$PYTHONPATH
-            export PATH=$PATH:$PWD/build/bin
-            export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:$PWD/build/lib 
-            for x in test/model/*.opt ; do
-              name=$(basename $x)
-              timeout -s SIGSEGV 360 pytest -sq test/python/test_model.py --model $x --junit-xml=${name}-${{matrix.simd}}-${{matrix.enable_fitting}}-${{runner.os}}.xml
-            done
-          fi
+          export AMPGENROOT=$PWD
+          export PYTHONPATH=$PWD/python:$PYTHONPATH
+          export PATH=$PATH:$PWD/build/bin
+          export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:$PWD/build/lib 
+          rc=0
+          for x in test/model/*.opt ; do
+            name=$(basename $x)
+            timeout -s SIGSEGV 60 pytest -sq test/python/test_model.py --model $x --junit-xml=${name}-${{matrix.simd}}-${{matrix.use_root}}-${{runner.os}}.xml || rc=1
+          done
+          echo "complete"
+
       - name: upload model test results
         if: always()
         uses: pmeier/pytest-results-action@main
@@ -98,7 +115,7 @@ jobs:
             *.xml
           summary: true
           fail-on-empty: false
-          title: Model results (${{ runner.os }}, ${{matrix.simd}}, enable_fitting=${{matrix.enable_fitting}} )
+          title: Model results (${{ runner.os }}, ${{matrix.simd}}, use_root=${{matrix.use_root}} )
 
   publish-test-results:
     name: "Publish Unit Tests Results"

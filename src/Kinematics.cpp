@@ -1,8 +1,5 @@
 #include "AmpGen/Kinematics.h"
 
-#include <TLorentzVector.h>
-#include <TMath.h>
-#include <TVector3.h>
 #include <cmath>
 
 #include "AmpGen/Expression.h"
@@ -10,6 +7,52 @@
 #include "AmpGen/Event.h"
 
 using namespace AmpGen;
+
+namespace {
+  // Minimal ROOT-free vector helpers, matching TLorentzVector/TVector3 semantics
+  using Vec4 = std::array<double, 4>; // px, py, pz, E
+  struct Vec3 {
+    double x, y, z;
+  };
+
+  Vec4 p4FromEvent(const Event &evt, const unsigned &ref) { return {evt[4 * ref + 0], evt[4 * ref + 1], evt[4 * ref + 2], evt[4 * ref + 3]}; }
+
+  Vec4 p4FromEvent(const Event &evt, const std::vector<unsigned> &ref) {
+    Vec4 rt{0, 0, 0, 0};
+    for(auto &r : ref)
+      for(unsigned k = 0; k != 4; ++k) rt[k] += evt[4 * r + k];
+    return rt;
+  }
+
+  Vec4 add(const Vec4 &a, const Vec4 &b) { return {a[0] + b[0], a[1] + b[1], a[2] + b[2], a[3] + b[3]}; }
+  double dot(const Vec4 &a, const Vec4 &b) { return a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]; }
+
+  /// space-like dot product in the rest frame of pX, as in dotProduct(TLorentzVector, ...)
+  double dotProductRest(const Vec4 &p1, const Vec4 &p2, const Vec4 &pX) { return -dot(p1, p2) + dot(p1, pX) * dot(p2, pX) / dot(pX, pX); }
+
+  Vec3 vect(const Vec4 &p) { return {p[0], p[1], p[2]}; }
+  Vec3 add(const Vec3 &a, const Vec3 &b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
+  Vec3 cross(const Vec3 &a, const Vec3 &b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
+  double dot3(const Vec3 &a, const Vec3 &b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+  double mag(const Vec3 &a) { return std::sqrt(dot3(a, a)); }
+  Vec3 unit(const Vec3 &a) { return {a.x / mag(a), a.y / mag(a), a.z / mag(a)}; }
+
+  /// Lorentz boost with velocity beta = (bx, by, bz), matching TLorentzVector::Boost
+  void boost(Vec4 &p, const double &bx, const double &by, const double &bz) {
+    double b2 = bx * bx + by * by + bz * bz;
+    double gamma = 1. / std::sqrt(1. - b2);
+    double bp = bx * p[0] + by * p[1] + bz * p[2];
+    double gamma2 = b2 > 0 ? (gamma - 1.) / b2 : 0.;
+    double e = p[3];
+    p[0] += gamma2 * bp * bx + gamma * bx * e;
+    p[1] += gamma2 * bp * by + gamma * by * e;
+    p[2] += gamma2 * bp * bz + gamma * bz * e;
+    p[3] = gamma * (e + bp);
+  }
+
+  /// boost into the rest frame of pRef, as in p.Boost(-pRef.BoostVector())
+  void boostToRestFrame(Vec4 &p, const Vec4 &pRef) { boost(p, -pRef[0] / pRef[3], -pRef[1] / pRef[3], -pRef[2] / pRef[3]); }
+} // namespace
 
 MomentumTransfer::MomentumTransfer(const std::vector<unsigned> &_p1, const std::vector<unsigned> &_p2) : p1(_p1), p2(_p2) {
   for(auto &p : p1) s.push_back(p);
@@ -30,88 +73,49 @@ HelicityCosine::HelicityCosine(const unsigned &i, const unsigned &j, const std::
 
 double HelicityCosine::operator()(std::vector<Event>::iterator evt) const { return (*this)(*evt); }
 double HelicityCosine::operator()(const Event &evt) const {
-  TLorentzVector PR = pFromEvent(evt, _pR);
-  TLorentzVector pi = pFromEvent(evt, _i);
-  TLorentzVector pj = pFromEvent(evt, _j);
-  return dotProduct(pi, pj, PR) / sqrt(dotProduct(pi, pi, PR) * dotProduct(pj, pj, PR));
-}
-
-TLorentzVector AmpGen::pFromEvent(const Event &evt, const unsigned &ref) { return TLorentzVector(evt.address(4 * ref)); }
-
-TLorentzVector AmpGen::pFromEvent(const Event &evt, const std::vector<unsigned> &ref) {
-  double px(0), py(0), pz(0), pE(0);
-  for(auto &r : ref) {
-    px += evt[4 * r + 0];
-    py += evt[4 * r + 1];
-    pz += evt[4 * r + 2];
-    pE += evt[4 * r + 3];
-  }
-  return TLorentzVector(px, py, pz, pE);
+  auto PR = p4FromEvent(evt, _pR);
+  auto pi = p4FromEvent(evt, _i);
+  auto pj = p4FromEvent(evt, _j);
+  return dotProductRest(pi, pj, PR) / sqrt(dotProductRest(pi, pi, PR) * dotProductRest(pj, pj, PR));
 }
 
 double AmpGen::acoplanarity(const Event &evt) {
-  TLorentzVector p0 = pFromEvent(evt, 0);
-  TLorentzVector p1 = pFromEvent(evt, 1);
-  TLorentzVector p2 = pFromEvent(evt, 2);
-  TLorentzVector p3 = pFromEvent(evt, 3);
-  TLorentzVector pD = p0 + p1 + p2 + p3;
-  p0.Boost(-pD.BoostVector());
-  p1.Boost(-pD.BoostVector());
-  p2.Boost(-pD.BoostVector());
-  p3.Boost(-pD.BoostVector());
-  TVector3 t1 = (p0.Vect().Cross(p1.Vect())).Unit();
-  TVector3 t2 = (p2.Vect().Cross(p3.Vect())).Unit();
-  return acos(t1.Dot(t2));
+  auto p0 = p4FromEvent(evt, 0);
+  auto p1 = p4FromEvent(evt, 1);
+  auto p2 = p4FromEvent(evt, 2);
+  auto p3 = p4FromEvent(evt, 3);
+  auto pD = add(add(p0, p1), add(p2, p3));
+  boostToRestFrame(p0, pD);
+  boostToRestFrame(p1, pD);
+  boostToRestFrame(p2, pD);
+  boostToRestFrame(p3, pD);
+  auto t1 = unit(cross(vect(p0), vect(p1)));
+  auto t2 = unit(cross(vect(p2), vect(p3)));
+  return acos(dot3(t1, t2));
 }
 
-double AmpGen::dotProduct(const TLorentzVector &p1, const TLorentzVector &p2, const TLorentzVector &pX) {
-  return -p1.Dot(p2) + p1.Dot(pX) * p2.Dot(pX) / pX.Dot(pX);
-}
-
-double AmpGen::PHI(const Event &evt) {
-  TLorentzVector pA_4vec = pFromEvent(evt, 0);
-  TLorentzVector pB_4vec = pFromEvent(evt, 1);
-  TLorentzVector pC_4vec = pFromEvent(evt, 3);
-  TLorentzVector pD_4vec = pFromEvent(evt, 2);
-  TLorentzVector pM = pA_4vec + pB_4vec + pC_4vec + pD_4vec;
-  pA_4vec.Boost(-pM.BoostVector());
-  pB_4vec.Boost(-pM.BoostVector());
-  pC_4vec.Boost(-pM.BoostVector());
-  pD_4vec.Boost(-pM.BoostVector());
-  TVector3 pA = pA_4vec.Vect();
-  TVector3 pB = pB_4vec.Vect();
-  TVector3 pC = pC_4vec.Vect();
-  TVector3 pD = pD_4vec.Vect();
-  TVector3 n1 = (pA.Cross(pB)).Unit();
-  TVector3 n2 = (pC.Cross(pD)).Unit();
-
-  double cosPhi = n1.Dot(n2);
-  double sinPhi = pD.Dot(n1) / (pD.Cross((pA + pB).Unit()).Mag());
-  double phi = TMath::ATan2(sinPhi, cosPhi);
-  return phi;
-}
+double AmpGen::PHI(const Event &evt) { return phi(evt, 0, 1, 3, 2); }
 
 double AmpGen::phi(const Event &evt, int i, int j, int k, int w) {
-  TLorentzVector pA_4vec = pFromEvent(evt, i);
-  TLorentzVector pB_4vec = pFromEvent(evt, j);
-  TLorentzVector pC_4vec = pFromEvent(evt, k);
-  TLorentzVector pD_4vec = pFromEvent(evt, w);
-  TLorentzVector pM = pA_4vec + pB_4vec + pC_4vec + pD_4vec;
-  pA_4vec.Boost(-pM.BoostVector());
-  pB_4vec.Boost(-pM.BoostVector());
-  pC_4vec.Boost(-pM.BoostVector());
-  pD_4vec.Boost(-pM.BoostVector());
-  TVector3 pA = pA_4vec.Vect();
-  TVector3 pB = pB_4vec.Vect();
-  TVector3 pC = pC_4vec.Vect();
-  TVector3 pD = pD_4vec.Vect();
-  TVector3 n1 = (pA.Cross(pB)).Unit();
-  TVector3 n2 = (pC.Cross(pD)).Unit();
+  auto pA_4vec = p4FromEvent(evt, i);
+  auto pB_4vec = p4FromEvent(evt, j);
+  auto pC_4vec = p4FromEvent(evt, k);
+  auto pD_4vec = p4FromEvent(evt, w);
+  auto pM = add(add(pA_4vec, pB_4vec), add(pC_4vec, pD_4vec));
+  boostToRestFrame(pA_4vec, pM);
+  boostToRestFrame(pB_4vec, pM);
+  boostToRestFrame(pC_4vec, pM);
+  boostToRestFrame(pD_4vec, pM);
+  auto pA = vect(pA_4vec);
+  auto pB = vect(pB_4vec);
+  auto pC = vect(pC_4vec);
+  auto pD = vect(pD_4vec);
+  auto n1 = unit(cross(pA, pB));
+  auto n2 = unit(cross(pC, pD));
 
-  double cosPhi = n1.Dot(n2);
-  double sinPhi = pD.Dot(n1) / (pD.Cross((pA + pB).Unit()).Mag());
-  double phi = TMath::ATan2(sinPhi, cosPhi);
-  return phi;
+  double cosPhi = dot3(n1, n2);
+  double sinPhi = dot3(pD, n1) / mag(cross(pD, unit(add(pA, pB))));
+  return std::atan2(sinPhi, cosPhi);
 }
 
 void AmpGen::boost(Event &evt, const std::tuple<double, double, double> &n, const double &v) {
@@ -144,13 +148,4 @@ void AmpGen::rotate(Event &evt, const std::tuple<double, double, double> &n, con
   }
 }
 
-void AmpGen::rotateBasis(Event &evt, const TVector3 &p1, const TVector3 &p2, const TVector3 &p3) {
-  for(unsigned i = 0; i < evt.size() / 4; ++i) {
-    double ex = evt[4 * i + 0];
-    double ey = evt[4 * i + 1];
-    double ez = evt[4 * i + 2];
-    evt[4 * i + 0] = (p1.x() * ex + p1.y() * ey + p1.z() * ez) / p1.Mag();
-    evt[4 * i + 1] = (p2.x() * ex + p2.y() * ey + p2.z() * ez) / p2.Mag();
-    evt[4 * i + 2] = (p3.x() * ex + p3.y() * ey + p3.z() * ez) / p3.Mag();
-  }
-}
+

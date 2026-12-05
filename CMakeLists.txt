@@ -29,18 +29,15 @@ else()
 endif()
 
 set(USE_OPENMP         TRUE    CACHE BOOL   "USE_OPENMP")     # flag to use openmp for threading 
-set(ENABLE_FITTING     TRUE    CACHE BOOL   "ENABLE_FITTING") # flag to enable fitting (requires Minuit2) 
 set(ENABLE_TESTS       TRUE    CACHE BOOL   "ENABLE_TESTS")   # flag to build unit tests
 set(BUILTIN_GSL        TRUE    CACHE BOOL   "BUILTIN_GSL")    # flag to use ROOT's builtin GSL 
 set(ENABLE_INSTALL     TRUE    CACHE BOOL   "ENABLE_INSTALL") # flag to enable installs (switched off to make Travis happier) 
 set(AMPGENROOT         "${PROJECT_SOURCE_DIR}" CACHE STRING "AMPGENROOT")
 set(AMPGENROOT_CMAKE   "${CMAKE_BINARY_DIR}/bin" CACHE STRING "AMPGENROOT_CMAKE")
-set(USE_ROOT           TRUE    CACHE BOOL   "Flag to use root (required for fitting, plotting & I/O)")
-set(USE_TBB           FALSE    CACHE BOOL   "USE_TBB")     # flag to use TBB (only used internally by ROOT, but linkage seems unreliable)
+set(USE_ROOT           FALSE    CACHE BOOL   "Flag to use root (required for fitting, plotting & I/O)")
 set(EXEC_EXTENSION     "" CACHE STRING "EXEC_EXTENSION")
 set(PACKED_CMAKE_PREFIX_PATH "" CACHE STRING "PACKED_CMAKE_PREFIX_PATH")
 set(AMPGEN_CXX_FLAGS   "" CACHE STRING "") 
-set(EXTERNAL_MINUIT2   FALSE CACHE BOOL "EXTERNAL_MINUIT2")
 set(AMPGEN_CXX_STANDARD cxx_std_20 CACHE STRING "AMPGEN_CXX_STANDARD") 
 set(CMAKE_SHARED_LIBRARY_PREFIX "") # such that we can have libAmpGen as a target AND AmpGen i.e. the application
 
@@ -53,11 +50,21 @@ endif()
 file(GLOB_RECURSE AMPGEN_SRC src/*)
 file(GLOB_RECURSE AMPGEN_HDR AmpGen/*)
 
-if( NOT ENABLE_FITTING )
+if( USE_ROOT AND NOT DEFINED ROOT_LIBRARIES )
+  if(DEFINED ENV{ROOTSYS})
+    list(APPEND CMAKE_MODULE_PATH "$ENV{ROOTSYS}/etc/cmake/")
+  endif()
+  find_package(ROOT COMPONENTS Matrix MathCore Gpad Tree Graf Minuit Minuit2)
+else()
+  message(STATUS "Building without root, removing fit specific components") 
   list(REMOVE_ITEM AMPGEN_SRC ${PROJECT_SOURCE_DIR}/src/Minimiser.cpp)
   list(REMOVE_ITEM AMPGEN_SRC ${PROJECT_SOURCE_DIR}/src/FitResult.cpp)
+  list(REMOVE_ITEM AMPGEN_SRC ${PROJECT_SOURCE_DIR}/src/ErrorPropagator.cpp)
+  list(REMOVE_ITEM AMPGEN_SRC ${PROJECT_SOURCE_DIR}/src/FitFraction.cpp)
   list(REMOVE_ITEM AMPGEN_HDR ${PROJECT_SOURCE_DIR}/AmpGen/Minimiser.h)
   list(REMOVE_ITEM AMPGEN_HDR ${PROJECT_SOURCE_DIR}/AmpGen/FitResult.h)
+  list(REMOVE_ITEM AMPGEN_HDR ${PROJECT_SOURCE_DIR}/AmpGen/ErrorPropagator.h)
+  list(REMOVE_ITEM AMPGEN_HDR ${PROJECT_SOURCE_DIR}/AmpGen/FitFraction.h)
 endif()
 
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY         "${CMAKE_BINARY_DIR}/lib")
@@ -82,15 +89,14 @@ add_library(${PROJECT_NAME}::${PROJECT_NAME} ALIAS lib${PROJECT_NAME})
 
 target_compile_features(lib${PROJECT_NAME} PUBLIC ${AMPGEN_CXX_STANDARD})
 
-if( USE_ROOT AND NOT DEFINED ROOT_LIBRARIES )
-  if(DEFINED ENV{ROOTSYS})
-    list(APPEND CMAKE_MODULE_PATH "$ENV{ROOTSYS}/etc/cmake/")
-  endif()
-  find_package(ROOT COMPONENTS Matrix MathCore Gpad Tree Graf Minuit)
-endif() 
 
 if ( NOT DEFINED GSL_LIBRARIES )
-  find_package(GSL)
+  if( USE_ROOT )
+    find_package(GSL)
+  else()
+    # without ROOT the builtin GSL is unavailable, so a system GSL is required
+    find_package(GSL REQUIRED)
+  endif()
 endif()
 
 if( USE_OPENMP )
@@ -119,25 +125,6 @@ if ( USE_MVEC AND libmvec  )
   target_link_libraries(libAmpGen PUBLIC mvec)
 else()
   message( DEBUG "libmvec not found, with use scalar math where necessary.")
-endif()
-
-if( ENABLE_FITTING AND USE_ROOT )
-  if( ( NOT TARGET ROOT::Minuit2 AND NOT TARGET Minuit2 ) OR "${EXTERNAL_MINUIT2}" )
-    message( STATUS "Use external Minuit2")
-    add_subdirectory("extern/Minuit2")
-    set_target_properties(Minuit2     PROPERTIES FOLDER extern)
-    target_compile_options(Minuit2 PUBLIC -fPIC -Wno-suggest-override)
-    set_target_properties(Minuit2Math PROPERTIES FOLDER extern)
-    add_library(ROOT::Minuit2 ALIAS Minuit2)
-    target_include_directories( libAmpGen PUBLIC "${CMAKE_SOURCE_DIR}/extern/Minuit2/inc/")
-  else()
-    message( STATUS "Use ROOT::Minuit2")
-  endif()
-  if ( TARGET Minuit2 AND NOT TARGET ROOT::Minuit2 )
-    find_package( ROOT CONFIG REQUIRED COMPONENTS Minuit2)
-    add_library(ROOT::Minuit2 ALIAS Minuit2)
-  endif()
-  target_link_libraries(libAmpGen PUBLIC ROOT::Minuit2 )
 endif()
 
 if( USE_OPENMP )
@@ -191,7 +178,7 @@ endif()
 
 target_compile_definitions(libAmpGen PUBLIC
   "USE_MVEC=$<BOOL:${USE_MVEC} AND ${libmvec}>"
-  "ENABLE_FITTING=${ENABLE_FITTING}"
+  "USE_ROOT=$<BOOL:${USE_ROOT}>"
 )
 
 target_compile_definitions(libAmpGen PRIVATE
@@ -250,7 +237,7 @@ endif()
 
 # build the applications and examples 
 
-if ( ENABLE_FITTING )
+if ( USE_ROOT )
   file(GLOB_RECURSE applications apps/*.cpp examples/*.cpp )
 else() 
   set(applications apps/AmpGen.cpp)

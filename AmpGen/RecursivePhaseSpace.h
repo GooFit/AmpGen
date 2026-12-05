@@ -12,10 +12,7 @@
 
 #include "AmpGen/EventType.h"
 #include "AmpGen/PhaseSpace.h"
-
-#include <TRandom3.h>
-
-class TRandom;
+#include "AmpGen/Random.h"
 
 namespace AmpGen {
   class Particle;
@@ -40,15 +37,17 @@ namespace AmpGen {
 
   public:
     explicit RecursivePhaseSpace(const EventType &type);
-    RecursivePhaseSpace(const Particle &decayChain, const EventType &type, TRandom *rndm = gRandom);
+    RecursivePhaseSpace(const Particle &decayChain, const EventType &type, Random *rndm);
     std::vector<Node *> getFinalStates();
 
     void print(const size_t &offset = 0) const;
-    void setRandom(TRandom *rand);
+    void setRandom(Random *rand);
     Event makeEvent();
     size_t size() const;
     EventType eventType() const;
     void debug(const Event & /*event*/) {};
+
+    Random *engine() { return m_phsp.engine(); }
 
   private:
     PhaseSpace m_phsp;

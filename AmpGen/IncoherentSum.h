@@ -15,9 +15,11 @@
 
 namespace AmpGen {
   class EventType;
+  class MinuitParameterSet;
+  #if USE_ROOT
   class FitFraction;
   class LinearErrorPropagator;
-  class MinuitParameterSet;
+  #endif
 
   /** @class IncoherentSum
       @brief An incoherent sum of resonances, traditionally considered as an approximate background model.
@@ -59,8 +61,9 @@ namespace AmpGen {
     complex_t norm(const size_t &i, const size_t &j) { return i == j ? m_normalisations.get(i, i) : 0; }
     complex_t norm(const size_t &i) { return m_normalisations.get(i, i); }
     real_t norm(const Bilinears &norms) const;
+    #if USE_ROOT
     std::vector<FitFraction> fitFractions(const LinearErrorPropagator &linProp);
-
+    #endif
     real_t prob_unnormalisedNoCache(const Event &evt) const;
     void debug(const Event &evt, const std::string &nameMustContain = "");
 

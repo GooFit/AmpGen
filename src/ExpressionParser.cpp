@@ -5,7 +5,6 @@
 #include <ostream>
 #include <functional>
 
-#include <TRandom3.h>
 
 #include "AmpGen/MinuitParameterSet.h"
 #include "AmpGen/MsgService.h"
@@ -16,6 +15,7 @@
 #include "AmpGen/enum.h"
 #include "AmpGen/Tensor.h"
 #include "AmpGen/AmplitudeRules.h"
+#include "AmpGen/Random.h"
 
 using namespace AmpGen;
 using namespace std::complex_literals;
@@ -140,7 +140,9 @@ ExpressionParser::ExpressionParser() {
   add_multi_arg("Ternary",
                 std::function<Expression(Expression, Expression, Expression)>([](Expression A, Expression B, Expression C) { return Ternary(A, B, C); }));
   add_multi_arg("Secret", std::function<Expression(std::string, double, double)>(
-                            [](std::string key, double min, double max) { return TRandom3(FNV1a_hash(key)).Uniform(min, max); }));
+                            [](std::string key, double min, double max) { 
+    auto engine = Random(FNV1a_hash(key));
+    return UniformDistribution(min, max)(engine); }));
 
   /// the order of operations matters here
   add_binary("^", [](const auto &A, const auto &B) { return fcn::pow(A, B); });

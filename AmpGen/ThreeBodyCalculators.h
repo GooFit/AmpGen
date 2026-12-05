@@ -6,7 +6,9 @@
 #include "AmpGen/CoherentSum.h"
 #include "AmpGen/Tensor.h"
 
+#if USE_ROOT
 class TGraph;
+#endif
 
 namespace AmpGen {
   class MinuitParameterSet;
@@ -37,10 +39,12 @@ namespace AmpGen {
   public:
     ThreeBodyCalculator(const std::string &head, MinuitParameterSet &mps, const size_t &nKnots = 999, const double &min = -1, const double &max = -1);
 
+#if USE_ROOT
     TGraph *widthGraph(const double &mNorm = -1);
     TGraph *widthGraph(const size_t &steps, const double &min, const double &max);
     TGraph *runningMass(const double &mass, const double &min, const double &max, const size_t &nSteps, const size_t &nSubtractions = 2);
     TGraph *fastRunningMass(const double &mass, const double &min, const double &max, const size_t &nSteps, const size_t &nSubtractions = 2);
+#endif
 
     double getWidth(const double &);
 

@@ -6,7 +6,7 @@
 #include "AmpGen/MsgService.h"
 #include "AmpGen/MetaUtils.h"
 
-class TTree;
+#if USE_ROOT
 
 namespace AmpGen {
   class TreeReader {
@@ -97,4 +97,5 @@ namespace AmpGen {
   //  ENABLE_DEBUG(TreeReader);
 } // namespace AmpGen
 
+#endif
 #endif

@@ -6,9 +6,11 @@
 #include <string>
 #include <utility>
 
+#if USE_ROOT
 #include <TH1D.h>
 #include <TH2D.h>
 #include <THStack.h>
+#endif
 
 #include "AmpGen/ArgumentPack.h"
 #include "AmpGen/Types.h"
@@ -31,6 +33,9 @@ namespace AmpGen {
     Projection(const std::function<double(const Event &)> &fcn, const std::string &name, const std::string &xAxisTitle, const size_t &nBins, const double &min,
                const double &max, const std::string &units = "");
     const std::string name() const;
+    double operator()(const Event &evt) const;
+
+#if USE_ROOT
     template <class eventlist_type, class... ARGS> TH1D *operator()(const eventlist_type &evts, const ARGS... args) const {
       return projInternal(evts, ArgumentPack(args...));
     }
@@ -39,9 +44,8 @@ namespace AmpGen {
       return projInternal(evts, weightFunction, ArgumentPack(args...));
     }
 
-    double operator()(const Event &evt) const;
-
     TH1D *plot(const std::string &prefix = "") const;
+#endif
 
     std::function<int(const Event &evt)> binFunctor() const;
     void setRange(const double &min, const double &max) {
@@ -52,9 +56,11 @@ namespace AmpGen {
 
     friend class Projection2D;
     ///  private:
+#if USE_ROOT
     template <class eventlist_type> TH1D *projInternal(const eventlist_type &, const ArgumentPack &) const;
     template <class eventlist_type>
     std::tuple<std::vector<TH1D *>, THStack *> projInternal(const eventlist_type &, const keyedFunctors &, const ArgumentPack &) const;
+#endif
     std::function<double(const Event &)> m_func;
     std::string m_name = {""};
     std::string m_xAxisTitle = {""};
@@ -69,17 +75,20 @@ namespace AmpGen {
     friend class Projection;
     Projection xAxis;
     Projection yAxis;
-    template <typename eventlist_type> TH2D *projInternal(const eventlist_type &, const ArgumentPack &) const;
 
   public:
     Projection2D(const Projection &_xAxis, const Projection &_yAxis) : xAxis(_xAxis), yAxis(_yAxis) {}
+
+    std::pair<double, double> operator()(const Event &evt) const;
+
+#if USE_ROOT
+    template <typename eventlist_type> TH2D *projInternal(const eventlist_type &, const ArgumentPack &) const;
 
     TH2D *plot(const std::string &prefix = "") const;
     template <class eventlist_type, class... ARGS> TH2D *operator()(const eventlist_type &evts, const ARGS... args) const {
       return projInternal(evts, ArgumentPack(args...));
     }
-
-    std::pair<double, double> operator()(const Event &evt) const;
+#endif
   };
   namespace PlotOptions {
     DECLARE_ARGUMENT(LineColor, int);
@@ -87,7 +96,9 @@ namespace AmpGen {
     DECLARE_ARGUMENT(Selection, std::function<bool(const Event &)>);
     DECLARE_ARGUMENT(Prefix, std::string);
     DECLARE_ARGUMENT(Norm, double);
+#if USE_ROOT
     DECLARE_ARGUMENT(AddTo, THStack *);
+#endif
     DECLARE_ARGUMENT(AutoWrite, bool);
   }
 } // namespace AmpGen

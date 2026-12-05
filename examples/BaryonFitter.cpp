@@ -10,6 +10,8 @@
 #include <THStack.h>
 #include <TCanvas.h>
 #include <TFile.h>
+#include <TLorentzVector.h>
+#include <TVector3.h>
 
 #include "AmpGen/Chi2Estimator.h"
 #include "AmpGen/ErrorPropagator.h"
@@ -43,13 +45,14 @@ using EventList_type = AmpGen::EventList;
 
 using namespace AmpGen;
 
-void randomizeStartingPoint(MinuitParameterSet &mps, TRandom3 &rand) {
+void randomizeStartingPoint(MinuitParameterSet &mps, Random &rand) {
+  UniformDistribution uniform(-1, 1);
   for(auto &param : mps) {
     if(!param->isFree() || param->name() == "Px" || param->name() == "Py" || param->name() == "Pz") continue;
     double min = param->minInit();
     double max = param->maxInit();
-    double new_value = rand.Uniform(param->mean() - param->stepInit(), param->mean() + param->stepInit());
-    if(min != 0 && max != 0) new_value = rand.Uniform(min, max);
+    double new_value = param->mean() + param->stepInit() * uniform(rand);
+    if(min != 0 && max != 0) new_value = 0.5 * ((max + min) + (max - min) * uniform(rand));
     param->setInit(new_value);
     param->setCurrentFitVal(new_value);
     INFO(param->name() << "  = " << param->mean() << " " << param->stepInit());
@@ -148,7 +151,7 @@ int main(int argc, char *argv[]) {
      the parsed options. For historical reasons, this is referred to as loading it from a "Stream" */
   MinuitParameterSet MPS;
   MPS.loadFromStream();
-  TRandom3 rndm = TRandom3(Property<unsigned int>(nullptr, "Seed", 1));
+  Random rndm{Property<unsigned int>(nullptr, "Seed", 1)};
   if(Property<bool>(nullptr, "RandomizeStartingPoint", false)) randomizeStartingPoint(MPS, rndm);
 
   /* An EventType specifies the initial and final state particles as a vector that will be described by the fit.
@@ -186,10 +189,18 @@ int main(int argc, char *argv[]) {
       invertParity(event, n_final_state_particles);
       pBeam = -pBeam;
     }
-    TLorentzVector pP = pFromEvent(event, daughters_as_ints);
+    TLorentzVector pP;
+    for(auto r : daughters_as_ints) pP += TLorentzVector(event.address(4 * r));
     // if( pP.P() < 10e-5) return;
     TVector3 pZ = pP.Vect();
-    rotateBasis(event, (pBeam.Cross(pZ)).Cross(pZ), pBeam.Cross(pZ), pZ);
+    TVector3 b1 = (pBeam.Cross(pZ)).Cross(pZ);
+    TVector3 b2 = pBeam.Cross(pZ);
+    for(unsigned i = 0; i < event.size() / 4; ++i) {
+      double ex = event[4 * i + 0], ey = event[4 * i + 1], ez = event[4 * i + 2];
+      event[4 * i + 0] = (b1.x() * ex + b1.y() * ey + b1.z() * ez) / b1.Mag();
+      event[4 * i + 1] = (b2.x() * ex + b2.y() * ey + b2.z() * ez) / b2.Mag();
+      event[4 * i + 2] = (pZ.x() * ex + pZ.y() * ey + pZ.z() * ez) / pZ.Mag();
+    }
     boost(event, {0, 0, -1}, pP.P() / pP.E());
   };
 

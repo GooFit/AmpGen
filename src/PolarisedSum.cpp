@@ -18,7 +18,6 @@
 #include "AmpGen/CompiledExpressionBase.h"
 #include "AmpGen/Event.h"
 #include "AmpGen/EventList.h"
-#include "AmpGen/FitFraction.h"
 #include "AmpGen/MinuitParameterSet.h"
 #include "AmpGen/MsgService.h"
 #include "AmpGen/Particle.h"
@@ -29,6 +28,10 @@
 #include "AmpGen/DiracMatrices.h"
 #include "AmpGen/simd/utils.h"
 #include "AmpGen/OptionsParser.h"
+
+#if USE_ROOT
+#include "AmpGen/FitFraction.h"
+#endif
 
 using namespace AmpGen;
 using namespace std::complex_literals;
@@ -389,6 +392,7 @@ Expression PolarisedSum::probExpression(const Tensor &T_matrix, const std::vecto
   return Real(rt);
 }
 
+#if USE_ROOT 
 std::vector<FitFraction> PolarisedSum::fitFractions(const LinearErrorPropagator &prop, bool recomputeIntegrals, bool interferenceFractions) {
   std::vector<FitFraction> outputFractions;
   const auto &rules = AmplitudeRules::get();
@@ -428,6 +432,7 @@ std::vector<FitFraction> PolarisedSum::fitFractions(const LinearErrorPropagator 
   INFO("Returning: " << outputFractions.size() << " fractions");
   return outputFractions;
 }
+#endif
 
 PolarisedSum::~PolarisedSum() {
   if(m_ownEvents && m_events != nullptr) delete m_events;

@@ -16,9 +16,11 @@
 #include <cstddef>
 #include <algorithm>
 
+#if USE_ROOT
 #include <TH1D.h>
 #include <TH2D.h>
 #include <TTree.h>
+#endif
 
 #ifdef _OPENMP
 #include <omp.h>
@@ -46,9 +48,11 @@ namespace AmpGen {
     template <class... ARGS> EventList(const std::vector<std::string> &fname, const EventType &evtType, const ARGS &...args) : EventList(evtType) {
       for(auto &f : fname) loadFromFile(f, ArgumentPack(args...));
     }
+#if USE_ROOT
     template <class... ARGS> EventList(TTree *tree, const EventType &evtType, const ARGS &...args) : EventList(evtType) {
       loadFromTree(tree, ArgumentPack(args...));
     }
+#endif
     const EventList &store() const { return *this; }
     std::vector<Event>::reverse_iterator rbegin() { return m_data.rbegin(); }
     std::vector<Event>::reverse_iterator rend() { return m_data.rend(); }
@@ -80,8 +84,11 @@ namespace AmpGen {
     void emplace_back(const Event &evt);
     void setEventType(const EventType &type) { m_eventType = type; }
     void add(const EventList &evts);
-    void loadFromTree(TTree *tree, const ArgumentPack &args);
     void loadFromFile(const std::string &fname, const ArgumentPack &args);
+    void saveToFile(const std::string &fname) const;
+#if USE_ROOT
+    void loadFromTree(TTree *tree, const ArgumentPack &args);
+#endif
     void clear();
     void extend(const std::string &key, unsigned pos) { m_extensions[key] = pos; }
 
@@ -92,6 +99,7 @@ namespace AmpGen {
     void setGenPDF(const unsigned int &pos, const double &g) { m_data[pos].setGenPdf(g); }
     void erase(const std::vector<Event>::iterator &begin, const std::vector<Event>::iterator &end);
 
+#if USE_ROOT
     TTree *tree(const std::string &name, const std::vector<std::string> &extraBranches = {}) const;
 
     TH1D *makeProjection(const Projection &projection, const ArgumentPack &args = ArgumentPack()) const;
@@ -118,6 +126,7 @@ namespace AmpGen {
     TH2D *makeProjection(const Projection2D &projection, const ARGS &...args) {
       return makeProjection(projection, ArgumentPack(args...));
     }
+#endif
 
     template <typename functor> EventList &transform(functor &&fcn) {
       for(auto &event : m_data) fcn(event);

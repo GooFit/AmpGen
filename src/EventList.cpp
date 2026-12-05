@@ -1,3 +1,4 @@
+#if USE_ROOT
 #include <Rtypes.h>
 #include <TDirectory.h>
 #include <TEventList.h>
@@ -6,9 +7,12 @@
 #include <TTree.h>
 #include <TFile.h>
 #include <TROOT.h>
+#endif
 
 #include <stddef.h>
+#include <cstdint>
 #include <complex>
+#include <fstream>
 #include <functional>
 #include <iterator>
 #include <map>
@@ -32,6 +36,7 @@ using namespace AmpGen;
 
 EventList::EventList(const EventType &type) : m_eventType(type) {}
 
+#if USE_ROOT
 void EventList::loadFromFile(const std::string &fname, const ArgumentPack &args) {
   auto current_file = gFile;
   auto tokens = split(fname, ':');
@@ -51,6 +56,96 @@ void EventList::loadFromFile(const std::string &fname, const ArgumentPack &args)
   gFile->Close();
   gFile = current_file;
 }
+#else
+// Simple binary event dump, used when built without ROOT:
+//   magic "AMPGBIN1" | uint32 eventSize | uint8 isTD | uint32 len + eventType string
+//   | uint64 nEvents | uint32 nExtensions + (uint32 len + name + uint32 pos) per extension
+//   | per event: eventSize doubles + weight + genPdf
+void EventList::loadFromFile(const std::string &fname, const ArgumentPack &args) {
+  if(fname == "") FATAL("Filename must be specified to load data");
+  std::ifstream in(fname, std::ios::binary);
+  if(!in.good()) FATAL("Failed to load file: " << fname);
+  char magic[8];
+  in.read(magic, 8);
+  if(!in.good() || std::string(magic, 8) != "AMPGBIN1") FATAL("File: " << fname << " is not an AmpGen binary event file");
+  uint32_t eventSize = 0;
+  uint8_t isTD = 0;
+  in.read(reinterpret_cast<char *>(&eventSize), sizeof(eventSize));
+  in.read(reinterpret_cast<char *>(&isTD), sizeof(isTD));
+  uint32_t strLen = 0;
+  in.read(reinterpret_cast<char *>(&strLen), sizeof(strLen));
+  std::string typeString(strLen, '\0');
+  in.read(&typeString[0], strLen);
+  uint64_t nEvents = 0;
+  in.read(reinterpret_cast<char *>(&nEvents), sizeof(nEvents));
+  uint32_t nExtensions = 0;
+  in.read(reinterpret_cast<char *>(&nExtensions), sizeof(nExtensions));
+  m_extensions.clear();
+  for(uint32_t e = 0; e != nExtensions; ++e) {
+    uint32_t nameLen = 0;
+    in.read(reinterpret_cast<char *>(&nameLen), sizeof(nameLen));
+    std::string name(nameLen, '\0');
+    in.read(&name[0], nameLen);
+    uint32_t pos = 0;
+    in.read(reinterpret_cast<char *>(&pos), sizeof(pos));
+    m_extensions[name] = pos;
+  }
+  if(!in.good()) FATAL("Failed to read header of file: " << fname);
+  if(m_eventType.size() == 0) {
+    m_eventType = EventType(split(typeString, ' '), isTD);
+    INFO("Attempted automatic deduction of eventType: " << m_eventType);
+  }
+  if(args.getArg<Filter>(std::string("")).val != "" || args.getArg<EntryList>(std::vector<size_t>({})).val.size() != 0)
+    WARNING("Filter/EntryList selections are not supported for binary event files, ignoring");
+  reserve(nEvents);
+  for(uint64_t i = 0; i != nEvents; ++i) {
+    Event evt(eventSize);
+    in.read(reinterpret_cast<char *>(evt.address(0)), eventSize * sizeof(real_t));
+    real_t weight = 1, genPdf = 1;
+    in.read(reinterpret_cast<char *>(&weight), sizeof(real_t));
+    in.read(reinterpret_cast<char *>(&genPdf), sizeof(real_t));
+    if(!in.good()) FATAL("Failed to read event " << i << " from file: " << fname);
+    evt.setWeight(weight);
+    evt.setGenPdf(genPdf);
+    push_back(evt);
+  }
+  INFO("Loaded " << size() << " events from binary file " << fname);
+}
+#endif
+
+void EventList::saveToFile(const std::string &fname) const {
+  std::ofstream out(fname, std::ios::binary | std::ios::trunc);
+  if(!out.good()) FATAL("Failed to open file for writing: " << fname);
+  const char magic[8] = {'A', 'M', 'P', 'G', 'B', 'I', 'N', '1'};
+  out.write(magic, 8);
+  uint32_t eventSize = size() == 0 ? m_eventType.eventSize() : m_data[0].size();
+  uint8_t isTD = m_eventType.isTimeDependent();
+  std::string typeString = m_eventType.constructor_string();
+  uint32_t strLen = typeString.size();
+  uint64_t nEvents = size();
+  uint32_t nExtensions = m_extensions.size();
+  out.write(reinterpret_cast<const char *>(&eventSize), sizeof(eventSize));
+  out.write(reinterpret_cast<const char *>(&isTD), sizeof(isTD));
+  out.write(reinterpret_cast<const char *>(&strLen), sizeof(strLen));
+  out.write(typeString.data(), strLen);
+  out.write(reinterpret_cast<const char *>(&nEvents), sizeof(nEvents));
+  out.write(reinterpret_cast<const char *>(&nExtensions), sizeof(nExtensions));
+  for(const auto &[name, pos] : m_extensions) {
+    uint32_t nameLen = name.size();
+    out.write(reinterpret_cast<const char *>(&nameLen), sizeof(nameLen));
+    out.write(name.data(), nameLen);
+    out.write(reinterpret_cast<const char *>(&pos), sizeof(pos));
+  }
+  for(const auto &evt : m_data) {
+    out.write(reinterpret_cast<const char *>(evt.address(0)), eventSize * sizeof(real_t));
+    real_t weight = evt.weight();
+    real_t genPdf = evt.genPdf();
+    out.write(reinterpret_cast<const char *>(&weight), sizeof(real_t));
+    out.write(reinterpret_cast<const char *>(&genPdf), sizeof(real_t));
+  }
+  if(!out.good()) FATAL("Failed to write to file: " << fname);
+  INFO("Wrote " << size() << " events to binary file " << fname);
+}
 
 template <typename key_type, typename value_type, typename default_type = key_type>
 key_type inv_map(const std::map<key_type, value_type> &mp, const value_type &k, const default_type &df = default_type()) {
@@ -59,6 +154,7 @@ key_type inv_map(const std::map<key_type, value_type> &mp, const value_type &k, 
   return df;
 }
 
+#if USE_ROOT
 void EventList::loadFromTree(TTree *tree, const ArgumentPack &args) {
   ProfileClock read_time;
   if(m_eventType.size() == 0) {
@@ -139,7 +235,9 @@ void EventList::loadFromTree(TTree *tree, const ArgumentPack &args) {
   read_time.stop();
   INFO("Time to read tree = " << read_time << "[ms]; nEntries = " << size());
 }
+#endif
 
+#if USE_ROOT
 TTree *EventList::tree(const std::string &name, const std::vector<std::string> &extraBranches) const {
   std::string title = m_eventType.mother();
   for(unsigned i = 0; i != m_eventType.size(); ++i) title += " " + m_eventType[i];
@@ -164,7 +262,9 @@ TTree *EventList::tree(const std::string &name, const std::vector<std::string> &
   }
   return outputTree;
 }
+#endif
 
+#if USE_ROOT
 std::vector<TH1D *> EventList::makeProjections(const std::vector<Projection> &projections, const ArgumentPack &args) {
   std::vector<TH1D *> plots;
   for(const auto &proj : projections) plots.push_back(makeProjection(proj, args));
@@ -199,6 +299,7 @@ TH2D *EventList::makeProjection(const Projection2D &projection, const ArgumentPa
   }
   return plot;
 }
+#endif
 
 double EventList::integral() const {
   return std::accumulate(std::begin(*this), std::end(*this), 0, [](double rv, const auto &evt) { return rv + evt.weight(); });

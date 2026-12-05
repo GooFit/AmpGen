@@ -6,11 +6,14 @@
 #include <ostream>
 
 #include "AmpGen/CompiledExpression.h"
-#include "AmpGen/ErrorPropagator.h"
-#include "AmpGen/FitFraction.h"
 #include "AmpGen/MinuitParameter.h"
 #include "AmpGen/Particle.h"
 #include "AmpGen/EventList.h"
+
+#if USE_ROOT
+#include "AmpGen/ErrorPropagator.h"
+#include "AmpGen/FitFraction.h"
+#endif
 
 using namespace AmpGen;
 
@@ -59,6 +62,7 @@ INFO( "norm = " << m_norm << " weight = " << m_weight );
 */
 //}
 
+#if USE_ROOT 
 std::vector<FitFraction> IncoherentSum::fitFractions(const LinearErrorPropagator &linProp) {
   std::vector<FitFraction> outputFractions;
   std::vector<size_t> normSet(m_matrixElements.size());
@@ -72,6 +76,7 @@ std::vector<FitFraction> IncoherentSum::fitFractions(const LinearErrorPropagator
   for(auto &p : outputFractions) INFO(p);
   return outputFractions;
 }
+#endif
 
 double IncoherentSum::prob(const Event &evt) const { return m_weight * prob_unnormalised(evt) / m_norm; }
 

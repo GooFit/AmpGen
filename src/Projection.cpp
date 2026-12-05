@@ -5,10 +5,12 @@
 #include "AmpGen/EventListSIMD.h"
 #include <stdio.h>
 
+#if USE_ROOT
 #include "TAxis.h"
 #include "TH1.h"
 #include "TH2.h"
 #include "THStack.h"
+#endif
 
 using namespace AmpGen;
 using namespace AmpGen::PlotOptions;
@@ -21,6 +23,7 @@ Projection::Projection(const std::function<double(const Event &)> &fcn, const st
   m_width = (m_max - m_min) / double(m_nBins);
 }
 
+#if USE_ROOT
 TH1D *Projection::plot(const std::string &prefix) const {
   std::string p = (prefix == "" ? "" : prefix + "_");
   TH1D *plot = new TH1D((p + m_name).c_str(), "", m_nBins, m_min, m_max);
@@ -39,10 +42,12 @@ TH1D *Projection::plot(const std::string &prefix) const {
                             << plot->GetXaxis()->GetBinLowEdge(1 + m_nBins));
   return plot;
 }
+#endif
 std::function<int(const Event &evt)> Projection::binFunctor() const {
   return [this](auto &evt) { return int(((*this)(evt)-m_min) / m_width); };
 }
 
+#if USE_ROOT
 TH2D *Projection2D::plot(const std::string &prefix) const {
   std::string p = (prefix == "" ? "" : prefix + "_");
   TH2D *plot
@@ -53,12 +58,14 @@ TH2D *Projection2D::plot(const std::string &prefix) const {
   plot->GetYaxis()->SetTitleOffset(1.35);
   return plot;
 }
+#endif
 
 const std::string Projection::name() const { return m_name; }
 double Projection::operator()(const Event &evt) const { return m_func(evt); }
 
 std::pair<double, double> Projection2D::operator()(const Event &evt) const { return {xAxis.m_func(evt), yAxis.m_func(evt)}; }
 
+#if USE_ROOT
 template <> TH1D *Projection::projInternal(const EventList &events, const ArgumentPack &args) const {
   auto selection = args.getArg<PlotOptions::Selection>().val;
   auto weightFunction = args.getArg<WeightFunction>().val;
@@ -198,4 +205,5 @@ Projection::projInternal(const EventListSIMD &events, const Projection::keyedFun
   if(autowrite) stack->Write();
   return {hists, stack};
 }
+#endif
 #endif

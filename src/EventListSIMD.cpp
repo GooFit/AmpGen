@@ -1,5 +1,6 @@
 #if ENABLE_AVX
 
+#if USE_ROOT
 #include <Rtypes.h>
 #include <TDirectory.h>
 #include <TEventList.h>
@@ -8,6 +9,7 @@
 #include <TTree.h>
 #include <TFile.h>
 #include <TROOT.h>
+#endif
 
 #include <stddef.h>
 #include <complex>
@@ -37,6 +39,7 @@ using namespace AmpGen;
 
 EventListSIMD::EventListSIMD(const EventType &type) : m_data(0, type.eventSize()), m_eventType(type) {}
 
+#if USE_ROOT
 void EventListSIMD::loadFromFile(const std::string &fname, const ArgumentPack &args) {
   auto current_file = gFile;
   auto tokens = split(fname, ':');
@@ -57,7 +60,15 @@ void EventListSIMD::loadFromFile(const std::string &fname, const ArgumentPack &a
   gFile->Close();
   gFile = current_file;
 }
+#else
+void EventListSIMD::loadFromFile(const std::string &fname, const ArgumentPack &args) {
+  EventList other;
+  other.loadFromFile(fname, args);
+  *this = EventListSIMD(other);
+}
+#endif
 
+#if USE_ROOT
 void EventListSIMD::loadFromTree(TTree *tree, const ArgumentPack &args) {
   ProfileClock read_time;
   if(m_eventType.size() == 0) {
@@ -125,6 +136,7 @@ void EventListSIMD::loadFromTree(TTree *tree, const ArgumentPack &args) {
   read_time.stop();
   INFO("Time to read tree = " << read_time << "[ms]; nEntries = " << size());
 }
+#endif
 
 EventListSIMD::EventListSIMD(const EventList &other) : EventListSIMD(other.eventType()) {
   resize(other.size());
@@ -136,6 +148,7 @@ EventListSIMD::EventListSIMD(const EventList &other) : EventListSIMD(other.event
   }
 }
 
+#if USE_ROOT
 TTree *EventListSIMD::tree(const std::string &name, const std::vector<std::string> &extraBranches) const {
   std::string title = m_eventType.mother();
   for(unsigned i = 0; i != m_eventType.size(); ++i) title += " " + m_eventType[i];
@@ -163,7 +176,9 @@ TTree *EventListSIMD::tree(const std::string &name, const std::vector<std::strin
   }
   return outputTree;
 }
+#endif
 
+#if USE_ROOT
 std::vector<TH1D *> EventListSIMD::makeProjections(const std::vector<Projection> &projections, const ArgumentPack &args) {
   std::vector<TH1D *> plots;
   for(const auto &proj : projections) plots.push_back(proj(*this, args));
@@ -183,6 +198,7 @@ TH2D *EventListSIMD::makeProjection(const Projection2D &projection, const Argume
   }
   return plot;
 }
+#endif
 
 void EventListSIMD::clear() { m_data.clear(); }
 

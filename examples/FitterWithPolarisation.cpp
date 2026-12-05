@@ -69,9 +69,8 @@ int main(int argc, char *argv[]) {
 
   size_t seed = Property<size_t>(nullptr, "Seed", 1, "Random seed used");
 
-  TRandom3 rndm;
-  rndm.SetSeed(seed);
-  gRandom = &rndm;
+  Random rndm;
+  rndm.setSeed(seed);
 
   INFO("LogFile: " << logFile << "; Plots: " << plotFile);
 

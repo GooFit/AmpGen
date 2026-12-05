@@ -12,11 +12,9 @@
 #include <csignal>
 
 #include "AmpGen/CompiledExpression.h"
-#include "AmpGen/ErrorPropagator.h"
 #include "AmpGen/EventList.h"
 #include "AmpGen/EventType.h"
 #include "AmpGen/Expression.h"
-#include "AmpGen/FitFraction.h"
 #include "AmpGen/MinuitParameter.h"
 #include "AmpGen/MinuitParameterSet.h"
 #include "AmpGen/MsgService.h"
@@ -29,6 +27,11 @@
 #include "AmpGen/simd/utils.h"
 #include "AmpGen/Array.h"
 #include "AmpGen/OptionsParser.h"
+
+#if USE_ROOT
+  #include "AmpGen/ErrorPropagator.h"
+  #include "AmpGen/FitFraction.h"
+#endif
 
 #ifdef _OPENMP
 #include <omp.h>
@@ -125,6 +128,7 @@ void CoherentSum::debug(const Event &evt, const std::string &nameMustContain) {
   INFO("A(x) = " << getVal(evt) << " without cache: " << getValNoCache(evt));
 }
 
+#if USE_ROOT
 std::vector<FitFraction> CoherentSum::fitFractions(const LinearErrorPropagator &linProp, bool recomputeIntegrals) {
   prepare();
   std::vector<FitFraction> outputFractions;
@@ -154,6 +158,7 @@ std::vector<FitFraction> CoherentSum::fitFractions(const LinearErrorPropagator &
   for(auto &p : outputFractions) INFO(p);
   return outputFractions;
 }
+#endif
 
 void CoherentSum::generateSourceCode(const std::string &fname, const double &normalisation, bool add_mt) {
   std::vector<CompiledExpressionBase *> functions;

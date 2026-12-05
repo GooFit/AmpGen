@@ -29,14 +29,14 @@ git clone http://github.com/GooFit/AmpGen/ --recursive
 ##### Build requirements:
 * cmake >= 3.11.0
 * C++ compiler with CXX standard >= 21
-* ROOT >= 6 with MathMore
-  To (re)configure root with these options, use the additional command line options `-Dcxx14 -Dmathmore=ON` when configuring the installation of ROOT.
+* GSL (e.g. `libgsl-dev` on Debian/Ubuntu) if building without ROOT
 
 ##### Optional:
 * boost >= 1.67.0 for unit tests
 * xROOTd for network file access
 * OpenMP for multithreading
-* ROOT >= 6 with MathMore and Minuit2 enabled. The external version of Minuit2 provided as an external package of GooFit is used if the ROOT version is not unavailable.
+* ROOT >= 6 with MathMore and Minuit2 enabled, for fitting, plotting and ROOT file I/O.
+  Without ROOT, the library and the `AmpGen` generator application can still be built by configuring with `-DUSE_ROOT=OFF` (the default); in this case events are written to a simple binary format (e.g. `--Output events.bin`) instead of a ROOT file, and the fitting applications are not built.
   To (re)configure root with these options, use the additional command line options `-Dcxx14 -Dminuit2=ON -Dmathmore=ON` when configuring the installation of ROOT.
 
 #### Building
@@ -46,7 +46,7 @@ It is recommended to use a build directory to keep the source tree clean.
 ```shell
 mkdir build
 cd build
-cmake ..
+cmake .. # add -DUSE_ROOT=ON to enable fitting, plotting and ROOT I/O
 make 
 make install #optional# 
 ```

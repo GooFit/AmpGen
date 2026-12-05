@@ -1,3 +1,4 @@
+#if USE_ROOT
 #include <TLeaf.h>
 #include <TTree.h>
 
@@ -44,3 +45,4 @@ TreeReader::Iterator TreeReader::begin() {
   return Iterator(0, this);
 }
 TreeReader::Iterator TreeReader::end() { return Iterator(nEntries(), this); }
+#endif

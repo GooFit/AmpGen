@@ -16,7 +16,6 @@
 #include "AmpGen/MinuitParameter.h"
 #include "AmpGen/MsgService.h"
 
-class TRandom3;
 
 namespace AmpGen {
   class MinuitParameterSet;

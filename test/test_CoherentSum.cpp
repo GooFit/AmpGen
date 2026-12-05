@@ -8,6 +8,7 @@ namespace utf = boost::unit_test;
 #include "AmpGen/CoherentSum.h"
 #include "AmpGen/Generator.h"
 #include "AmpGen/MinuitParameterSet.h"
+#include "AmpGen/Random.h"
 
 #if INSTRUCTION_SET != 0
 #include "AmpGen/EventListSIMD.h"
@@ -25,8 +26,9 @@ BOOST_AUTO_TEST_CASE(test_constructor, *utf::tolerance(1e-17)) {
   mps.add("D0{K*(892)+{K0S0,pi+},pi-}_Re", Flag::Fix, 0.5, 0);
   mps.add("D0{K*(892)+{K0S0,pi+},pi-}_Im", Flag::Fix, 0.2, 0);
   auto t = EventType({"D0", "K0S0", "pi+", "pi-"});
+  Random rndm(1);
 
-  auto events = EventList_type(Generator<>(t).generate(500));
+  auto events = EventList_type(Generator<>(t, &rndm).generate(500));
 
   CoherentSum test(t, mps);
   test.prepare();
